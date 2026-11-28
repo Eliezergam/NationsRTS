@@ -689,6 +689,7 @@ function EscenaDream.nueva(mundo, combate)
         self.torre = require('batalla.sitios.torre').nueva(self.suelo.plano, self.suelo:getColisiones())
         -- Quien va a pie pisa sus suelos y choca con sus paredes (batalla/caminante.lua).
         self.suelo.torreAsentamiento = self.torre
+        self.suelo.solidosSitio = { self.torre }
         if self.torre and os.getenv('TORRE_DEPURAR') then
             self.suelo.fisicaRobots = self.suelo.fisicaRobots or require('batalla.robots.fisica').batalla(self.suelo)
             self.torre:comprobar(self.suelo.fisicaRobots)

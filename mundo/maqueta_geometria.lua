@@ -233,6 +233,11 @@ function MaquetaGeometria.hacer(semilla, sitio)
     end
     local x, y = sitio.x, sitio.y
     local suelo = SueloSitio.nuevo(contexto.terreno, x, y)
+    -- Lo construido en el recinto, de «tipo:hueco:obra;…» (mundo/ciudades.lua).
+    local edificios = {}
+    for tipo, hueco, obra in (sitio.edificios or ''):gmatch('(%w+):(%d+):(%d)') do
+        edificios[#edificios + 1] = { tipo = tipo, hueco = tonumber(hueco), dias = obra == '1' and 1 or 0 }
+    end
     local plano = Plano.generar(suelo, {
         tipo = sitio.tipo,
         capital = sitio.capital,
@@ -241,6 +246,7 @@ function MaquetaGeometria.hacer(semilla, sitio)
         y = y,
         mapaX = x,
         mapaY = y,
+        edificios = edificios,
     })
     if not plano then
         return nil

@@ -111,6 +111,8 @@ function Escena.describir(mundo, fuerzas, objetivo, angulo)
         },
         sitio = {
             id = objetivo.id,
+            -- Lo construido en el recinto (mundo/simulacion/edificios.lua): una copia.
+            edificios = esCiudad and Escena.copiarEdificios(sim.estado.ciudades[objetivo.id].edificios) or nil,
             tipo = tipoSitio,
             -- Todas las ciudades del mapa son capitales (mundo/ciudades.lua).
             capital = esCiudad,
@@ -125,6 +127,18 @@ function Escena.describir(mundo, fuerzas, objetivo, angulo)
             mapaY = objetivo.y,
         },
     }
+end
+
+--- Copia de los edificios de una ciudad ({ tipo, hueco, dias }) para la escena.
+function Escena.copiarEdificios(lista)
+    if not lista then
+        return nil
+    end
+    local copia = {}
+    for _, b in ipairs(lista) do
+        copia[#copia + 1] = { tipo = b.tipo, hueco = b.hueco, dias = b.dias }
+    end
+    return copia
 end
 
 --- Para probar la escena sin esperar a una guerra: un combate imaginado (la

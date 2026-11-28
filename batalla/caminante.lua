@@ -56,7 +56,8 @@ function Caminante.nuevo(suelo, tropas, camara, x, y, rumbo)
 end
 
 -- Peldaño más alto que se sube andando y alto del cuerpo (px), para los
--- suelos y las paredes de la torre del asentamiento (batalla/sitios/torre.lua).
+-- suelos y las paredes de la torre del asentamiento (batalla/sitios/torre.lua;
+-- los edificios del kit chocan por el plano, `solidosCerca`).
 Caminante.pasoMaximo = 5
 -- Al bajar a pie, lo más alto (px sobre el terreno) que se puede pisar.
 Caminante.bajarHasta = 20
@@ -66,10 +67,9 @@ Caminante.altoCuerpo = 18
 -- terreno o, dentro de la torre, el peldaño o el suelo que hay debajo.
 function Caminante:alturaSuelo(x, y)
     local h = self.suelo:altura(x, y)
-    local torre = self.suelo.torreAsentamiento
-    if torre then
-        local zPies = self.zPies or h
-        local piso = torre:pisoEn(x / 10, -y / 10, zPies / 10, Caminante.pasoMaximo / 10)
+    local zPies = self.zPies or h
+    for _, solido in ipairs(self.suelo.solidosSitio or {}) do
+        local piso = solido:pisoEn(x / 10, -y / 10, zPies / 10, Caminante.pasoMaximo / 10)
         if piso and piso * 10 > h then
             h = piso * 10
         end
@@ -246,11 +246,13 @@ function Caminante:apartar(x, y)
             x, y = fueraDeCaja(x, y, h.cx, h.cy, h.ang, h.hx + radio, h.hy + radio)
         end
     end
-    -- Paredes, mamparas, mesas y puertas de la torre del asentamiento.
-    local torre = suelo.torreAsentamiento
-    if torre and self.zPies then
-        local mx, my = torre:apartar(x / 10, -y / 10, self.zPies / 10, radio / 10, Caminante.altoCuerpo / 10, Caminante.pasoMaximo / 10)
-        x, y = mx * 10, -my * 10
+    -- Paredes, mamparas, mesas y puertas de la torre del asentamiento
+    -- (`suelo.solidosSitio`).
+    if self.zPies then
+        for _, solido in ipairs(suelo.solidosSitio or {}) do
+            local mx, my = solido:apartar(x / 10, -y / 10, self.zPies / 10, radio / 10, Caminante.altoCuerpo / 10, Caminante.pasoMaximo / 10)
+            x, y = mx * 10, -my * 10
+        end
     end
     -- Edificio del sitio (un cuadrado alineado con los ejes).
     local sitio = suelo.sitio

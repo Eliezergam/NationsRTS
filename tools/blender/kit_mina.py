@@ -354,6 +354,54 @@ def muro(m, x=0.0, conPuerta=False, ventana=False, arriba=False):
     return r
 
 
+def portonHangar(m, x=0.0, arriba=False):
+    """Un módulo (4 m) de la puerta corredera de un hangar de aviones: hoja
+    de chapa ondulada con su bastidor de acero (montantes en las juntas entre
+    hojas, travesaños y cruz de arriostramiento) y, en el piso de abajo
+    (`arriba` falso), el carril del suelo con sus ruedas y franjas de aviso;
+    en los de arriba (`portonHangarAlto`), la guía alta. Varios seguidos y
+    apilados por piso forman la puerta del frente del hangar (en el juego,
+    batalla/sitios/plano.lua, `portonGrande`), sin pilares entre módulos.
+    Exterior hacia -y, como los muros."""
+    r = raiz('portonHangarAlto' if arriba else 'portonHangar')
+    r.location = (x, 0, 0)
+    L = MODULO
+    Z0 = 0.0 if arriba else 0.12
+    # Hoja: chapa ondulada de lado a lado, un poco por fuera del muro.
+    chapaOndulada('chapa', 0.0, L, Z0, ALTO, -0.16, m['chapa'], r)
+    # Bastidor: montantes en las juntas (cada 4 m) y en medio, travesaños.
+    for gx in (0.04, L / 2, L - 0.04):
+        caja('montante', (gx, -0.23, (Z0 + ALTO) / 2), (0.08, 0.1, ALTO - Z0), m['acero'], r, 0.005)
+    for z in ((Z0 + 0.08), (Z0 + ALTO) / 2, ALTO - 0.08):
+        caja('travesano', (L / 2, -0.23, z), (L, 0.1, 0.1), m['acero'], r, 0.005)
+    # Cruz de arriostramiento en cada mitad (tirantes de acero).
+    for a, b in ((0.08, L / 2 - 0.04), (L / 2 + 0.04, L - 0.08)):
+        largo = math.hypot(b - a, ALTO - Z0 - 0.3)
+        angulo = math.atan2(ALTO - Z0 - 0.3, b - a)
+        for signo in (1, -1):
+            t = caja('tirante', ((a + b) / 2, -0.26, (Z0 + ALTO) / 2), (largo, 0.025, 0.04), m['acero'], r, 0.002)
+            t.rotation_euler = (0, -signo * angulo, 0)
+            t['lod1'] = 'quitar'
+    # Tornillos de la chapa a los travesaños.
+    for z in ((Z0 + 0.08), (Z0 + ALTO) / 2, ALTO - 0.08):
+        for k in range(9):
+            perno((0.25 + k * (L - 0.5) / 8, -0.29, z), r, m, 'y', 0.012)
+    if arriba:
+        # Guía alta: perfil en U por dentro de la hoja.
+        caja('guia', (L / 2, -0.08, ALTO - 0.05), (L, 0.16, 0.1), m['acero'], r, 0.005)
+    else:
+        # Carril en el suelo, ruedas de la hoja y franjas de aviso.
+        caja('carril', (L / 2, -0.2, 0.03), (L, 0.24, 0.06), m['acero'], r, 0.004)
+        for rx in (0.7, L - 0.7):
+            cilindro('rueda', (rx, -0.2, 0.12), 0.1, 0.07, m['acero'], r, 16, 'y')
+            caja('carro', (rx, -0.2, 0.2), (0.34, 0.12, 0.1), m['acero'], r, 0.006)
+        franjas('aviso', 0.0, L, 0.15, 0.6, -0.3, m, r)
+    vacio('union_izq', (0, 0, 0), r)
+    vacio('union_der', (L, 0, 0), r)
+    vacio('union_arriba', (L / 2, 0, ALTO), r)
+    return r
+
+
 def concertina(nombre, x0, x1, zc, r, m, padre, vueltas_por_m=3.0):
     """Alambre de cuchillas en espiral (concertina), un tubo fino de 6 lados."""
     bm = bmesh.new()
@@ -545,6 +593,8 @@ PIEZAS = (
     ('techo', lambda m: techo(m)),
     ('muroRecinto', lambda m: muroRecinto(m)),
     ('portonRecinto', lambda m: portonRecinto(m)),
+    ('portonHangar', lambda m: portonHangar(m)),
+    ('portonHangarAlto', lambda m: portonHangar(m, arriba=True)),
 )
 
 

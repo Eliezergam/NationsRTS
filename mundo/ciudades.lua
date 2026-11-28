@@ -604,9 +604,17 @@ function Ciudades.dibujarHito(x, y, z, color, alfa)
 end
 
 function Ciudades.sitioMaqueta(ciudad)
+    -- Lo construido en el recinto (mundo/simulacion/edificios.lua) como texto
+    -- «tipo:hueco:obra;…»: si cambia (una obra nueva o terminada), la maqueta
+    -- es otra.
+    local partes = {}
+    for _, b in ipairs(ciudad.datos and ciudad.datos.edificios or {}) do
+        partes[#partes + 1] = string.format('%s:%d:%d', b.tipo, b.hueco, (b.dias or 0) > 0 and 1 or 0)
+    end
+    local edificios = table.concat(partes, ';')
     local s = ciudad.sitioMaqueta
-    if not s then
-        s = { tipo = 'ciudad', capital = true, x = ciudad.x, y = ciudad.y }
+    if not s or s.edificios ~= edificios then
+        s = { tipo = 'ciudad', capital = true, x = ciudad.x, y = ciudad.y, edificios = edificios }
         ciudad.sitioMaqueta = s
     end
     return s

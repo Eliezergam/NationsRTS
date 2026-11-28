@@ -627,24 +627,51 @@ function Plano:edificio(i0, j0, w, d, e)
         self:cerrarGrupo()
         return true
     end
-    -- Pilares en todos los nodos del contorno, por piso.
+    -- Pilares en todos los nodos del contorno, por piso; con la puerta del
+    -- hangar (`portonGrande`), ninguno en medio de su fachada.
+    local principal = e.puerta or 's'
+    local function libre(lado, k)
+        return e.portonGrande and lado == principal and k > 1 and k < ((lado == 's' or lado == 'n') and w or d) - 1
+    end
     for k = 0, pisos - 1 do
         local zk = z + k * Plano.piso
         for i = 0, w do
             local ax, ay = self:nodo(i0 + i, j0)
             local bx, by = self:nodo(i0 + i, j0 + d)
-            self:poner('pilar', ax, ay, zk, ang)
-            self:poner('pilar', bx, by, zk, ang)
+            if not libre('n', w - i) then
+                self:poner('pilar', ax, ay, zk, ang)
+            end
+            if not libre('s', i) then
+                self:poner('pilar', bx, by, zk, ang)
+            end
         end
         for j = 1, d - 1 do
             local ax, ay = self:nodo(i0, j0 + j)
             local bx, by = self:nodo(i0 + w, j0 + j)
-            self:poner('pilar', ax, ay, zk, ang)
-            self:poner('pilar', bx, by, zk, ang)
+            if not libre('o', j) then
+                self:poner('pilar', ax, ay, zk, ang)
+            end
+            if not libre('e', d - j) then
+                self:poner('pilar', bx, by, zk, ang)
+            end
         end
     end
+    -- En obra (edificio del recinto encargado y sin terminar): la losa y la
+    -- estructura, sin muros, techo ni forjados.
+    if e.obra then
+        for j = 0, d - 1 do
+            for i = 0, w - 1 do
+                local px, py = self:nodo(i0 + i, j0 + j + 1)
+                self:poner('losa', px, py, z, ang)
+            end
+        end
+        registro[6] = pisos * Plano.piso
+        self.edificios[#self.edificios + 1] = registro
+        self.grupo.edificio = registro
+        self:cerrarGrupo()
+        return true
+    end
     -- Puertas de la fachada principal: repartidas, sin tocar las esquinas.
-    local principal = e.puerta or 's'
     local puertas = {}
     local largo = (principal == 's' or principal == 'n') and w or d
     local n = math.max(1, math.min(e.puertas or 1, largo - 2))
@@ -668,7 +695,10 @@ function Plano:edificio(i0, j0, w, d, e)
             local zk = z + k * Plano.piso
             for m = 0, largoLado - 1 do
                 local nombre
-                if k == 0 then
+                if e.portonGrande and lado == principal and m >= 1 and m <= largoLado - 2 then
+                    -- La puerta corredera del hangar, de esquina a esquina.
+                    nombre = k == 0 and 'portonHangar' or 'portonHangarAlto'
+                elseif k == 0 then
                     if lado == principal and puertas[m] then
                         nombre = 'muroPuerta'
                     elseif U() < (e.ventanas or 0.5) then
@@ -924,6 +954,68 @@ Plano.anchoPorton = 4
 -- torre en el centro, un camino de tierra del centro a cada portón y el
 -- aeródromo al norte. Lo que se construya desde la sala de control de la
 -- torre irá apareciendo dentro.
+-- Huecos de los edificios del asentamiento (mundo/simulacion/edificios.lua:
+-- la simulación solo sabe el número), en m desde la torre (x al este, y al
+-- sur), en los cuartos del recinto que dejan libres los caminos (por los ejes)
+-- y la plaza: 4 junto a la plaza y 4 más afuera. Caben 80 x 60 m.
+Plano.huecosEdificio = {
+    { 140, 150 }, { -140, 150 }, { 140, -140 }, { -140, -140 },
+    { 290, 120 }, { -290, 120 }, { 290, -120 }, { -290, -120 },
+}
+-- Cada edificio del recinto armado con el kit, como las naves de las minas:
+-- ancho y fondo en módulos (el frente, el ancho), pisos, ventanas y puertas.
+-- El hangar lleva en el frente la puerta corredera del kit (portonHangar).
+Plano.edificiosRecinto = {
+    fabricaRobots = { ancho = 18, fondo = 11, pisos = 3, ventanas = 0.08, puertas = 3 },
+    hangar = { ancho = 20, fondo = 14, pisos = 4, ventanas = 0.04, portonGrande = true },
+}
+
+--- Centro (px) del hueco `k` y lado del frente que mira a la torre ('s', 'e',
+-- 'n' u 'o': 's' es el sur, +y).
+function Plano:huecoEdificio(k)
+    local h = Plano.huecosEdificio[k]
+    if not h then
+        return nil
+    end
+    local x, y = self.ox + h[1] * 10, self.oy + h[2] * 10
+    local frente
+    if math.abs(h[1]) > math.abs(h[2]) then
+        frente = h[1] > 0 and 'o' or 'e'
+    else
+        frente = h[2] > 0 and 'n' or 's'
+    end
+    return x, y, frente
+end
+
+--- Los edificios construidos (o en obra) del sitio, armados con el kit en
+-- su hueco y con el frente a la torre. En obra, la losa y la estructura de
+-- pilares, sin muros ni techo.
+function Plano:ponerEdificiosRecinto(lista)
+    for _, b in ipairs(lista or {}) do
+        local t = Plano.edificiosRecinto[b.tipo]
+        local x, y, frente = self:huecoEdificio(b.hueco)
+        if t and x then
+            -- El frente es el lado ancho: de lado (este u oeste), se cruzan.
+            local w, d = t.ancho, t.fondo
+            if frente == 'e' or frente == 'o' then
+                w, d = d, w
+            end
+            local i0 = math.floor((x - self.ox) / M - w / 2 + 0.5)
+            local j0 = math.floor((y - self.oy) / M - d / 2 + 0.5)
+            self:usarMarco(self.ox, self.oy, 0)
+            self:edificio(i0, j0, w, d, {
+                pisos = t.pisos,
+                ventanas = t.ventanas,
+                nave = true,
+                puerta = frente,
+                puertas = t.puertas,
+                portonGrande = t.portonGrande,
+                obra = (b.dias or 0) > 0,
+            })
+        end
+    end
+end
+
 function Plano:asentamiento(t)
     local medio = t.medio
     -- Plaza de la torre: llana y sin nada (el rascacielos, mundo/ciudades.lua).
@@ -960,6 +1052,8 @@ function Plano:asentamiento(t)
     end
     self:ponerPista(medio)
     self:recintoMuro(-W, -medio - A.fondo, W, medio, corridos)
+    -- Lo construido desde la sala de control (programa Construcción).
+    self:ponerEdificiosRecinto(self.sitio.edificios)
 end
 
 function Plano:ciudad(t)

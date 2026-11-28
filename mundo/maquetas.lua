@@ -290,7 +290,12 @@ end
 --- Clave de un sitio: su clase y su punto del mapa.
 local function clave(sitio)
     local clase = sitio.tipo == 'ciudad' and 'ciudad' or ('mina_' .. tostring(sitio.deposito or 'oro'))
-    return string.format('%s_%d_%d', clase, math.floor(sitio.x + 0.5), math.floor(sitio.y + 0.5))
+    local k = string.format('%s_%d_%d', clase, math.floor(sitio.x + 0.5), math.floor(sitio.y + 0.5))
+    -- Con edificios construidos en el recinto, una maqueta por cada estado.
+    if sitio.edificios and sitio.edificios ~= '' then
+        k = k .. '_' .. sitio.edificios:gsub('[^%w]', '_')
+    end
+    return k
 end
 
 --- La maqueta lista de `sitio` = { tipo, capital, deposito, x, y }, o nil
@@ -321,7 +326,7 @@ function Maquetas:de(sitio)
             return self.lista[k]
         end
         self.lista[k] = 'pedida'
-        self.cola[#self.cola + 1] = { clave = k, sitio = { tipo = sitio.tipo, capital = sitio.capital, deposito = sitio.deposito, x = sitio.x, y = sitio.y } }
+        self.cola[#self.cola + 1] = { clave = k, sitio = { tipo = sitio.tipo, capital = sitio.capital, deposito = sitio.deposito, x = sitio.x, y = sitio.y, edificios = sitio.edificios } }
         return nil
     end
     if type(m) == 'table' then
