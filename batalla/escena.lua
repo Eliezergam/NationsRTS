@@ -98,6 +98,7 @@ function Escena.describir(mundo, fuerzas, objetivo, angulo)
             fuerza = esGrupo and Simulacion.vidaGrupo(fuerzas) or Simulacion.fuerzaDe(fuerzas),
         },
         defensor = {
+            id = objetivo.nacion,
             nombre = nacionD and nacionD.nombre or '?',
             color = nacionD and nacionD.color or { 1, 1, 1 },
             tanques = objetivo.tanques or 0,

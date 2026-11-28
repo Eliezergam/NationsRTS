@@ -4,9 +4,16 @@
 -- del almacén (almacen/sala.lua). Cada pantalla del modelo tiene la UV entera
 -- (0..1), así que cada una lleva su propio lienzo.
 --
--- Lo que enseñan sale de la visita: el nombre y el color de la nación dueña,
--- el nombre del sitio, la hora del día y el estado de la propia torre (luces,
--- puertas). El mapa del muro es el de la capital del almacén.
+-- Los monitores de los puestos son ordenadores de verdad, los mismos del
+-- almacén (almacen/pc/ordenador.lua, con todos sus programas y archivos):
+-- lo que se deja abierto se guarda en la memoria de la nación dueña
+-- (almacen/memoria.lua, `ordenadoresTorre`). El muro enseña el nombre y el
+-- color de la nación, el sitio, la hora y el estado de la torre; el mapa es
+-- el de la capital del almacén.
+
+local Ordenador = require('almacen.pc.ordenador')
+local Memoria = require('almacen.memoria')
+local Almacen = require('almacen.almacen')
 
 local TorrePantallas = {}
 TorrePantallas.__index = TorrePantallas
@@ -20,8 +27,10 @@ local LETRA_DATO = 'assets/fuentes/JetBrainsMono-SemiBold.ttf'
 TorrePantallas.ladoMuro = { 704, 400 }
 TorrePantallas.ladoLateral = { 512, 400 }
 TorrePantallas.ladoMonitor = { 512, 288 }
--- Cada cuánto se repintan (s) y desde qué distancia (m) dejan de hacerlo.
+-- Cada cuánto se repintan (s) el muro y los ordenadores, y desde qué
+-- distancia (m) dejan de hacerlo.
 TorrePantallas.refresco = 0.25
+TorrePantallas.refrescoPC = 0.5
 TorrePantallas.distanciaMaxima = 120
 -- Brillo (factor de emisión del motor), como el almacén.
 TorrePantallas.brilloMuro = 1.6
@@ -94,6 +103,7 @@ function TorrePantallas.nueva(dream, piezas, datos)
             local pantalla = porNombre[clave]
             if not pantalla then
                 k = tonumber(k)
+                local pc = tipo == 'PC' and self:ordenador(k) or nil
                 local lado
                 if tipo == 'PC' then
                     lado = TorrePantallas.ladoMonitor
@@ -102,11 +112,12 @@ function TorrePantallas.nueva(dream, piezas, datos)
                 else
                     lado = TorrePantallas.ladoLateral
                 end
-                local lienzo = g.newCanvas(lado[1], lado[2], { mipmaps = 'auto' })
+                local lienzo = pc and pc:getLienzo() or g.newCanvas(lado[1], lado[2], { mipmaps = 'auto' })
                 local brillo = tipo == 'PC' and TorrePantallas.brilloMonitores or TorrePantallas.brilloMuro
                 pantalla = {
                     tipo = tipo,
                     k = k,
+                    pc = pc,
                     lienzo = lienzo,
                     material = materialPantalla(dream, 'torrePantalla' .. clave .. 'Viva', lienzo, brillo),
                 }
@@ -123,19 +134,74 @@ function TorrePantallas.nueva(dream, piezas, datos)
         return a.k < b.k
     end)
     self:pintar()
+    self:pintarOrdenadores()
     return self
+end
+
+--- El ordenador del puesto `k`, con lo que se dejó abierto (la primera vez,
+-- lo mismo que el puesto del almacén de ese número).
+function TorrePantallas:ordenador(k)
+    local id = self.datos.nacionId
+    if not id then
+        return nil
+    end
+    local memoria = Memoria.de(id)
+    memoria.ordenadoresTorre = memoria.ordenadoresTorre or {}
+    local guardados = memoria.ordenadoresTorre
+    local nuevo = not guardados[k]
+    local pc = Ordenador.nuevo(k, guardados[k])
+    guardados[k] = pc.datos
+    if nuevo then
+        local inicio = require('almacen.sala').inicioPC or {}
+        local abrir = inicio[(k - 1) % #inicio + 1] or {}
+        for _, v in ipairs(abrir) do
+            pc:abrir(v[1], v[2], v[3], v[4], v[5], v[6])
+        end
+    end
+    self.ordenadores = self.ordenadores or {}
+    self.ordenadores[#self.ordenadores + 1] = pc
+    return pc
 end
 
 --- Repinta si toca (`dt` s) y la cámara está a menos de `distancia` m.
 function TorrePantallas:actualizar(dt, distancia, estadoTorre)
     self.reloj = self.reloj + dt
     self.espera = self.espera - dt
+    self.esperaPC = (self.esperaPC or 0) - dt
     self.estadoTorre = estadoTorre
-    if self.espera > 0 or (distancia and distancia > TorrePantallas.distanciaMaxima) then
+    for _, pc in ipairs(self.ordenadores or {}) do
+        pc:actualizar(dt)
+    end
+    if distancia and distancia > TorrePantallas.distanciaMaxima then
+        return
+    end
+    if self.esperaPC <= 0 then
+        self.esperaPC = TorrePantallas.refrescoPC
+        self:pintarOrdenadores()
+    end
+    if self.espera > 0 then
         return
     end
     self.espera = TorrePantallas.refresco
     self:pintar()
+end
+
+--- Los escritorios de los puestos con los datos de la nación dueña (los
+-- mismos que leen en el almacén).
+function TorrePantallas:pintarOrdenadores()
+    if not self.ordenadores then
+        return
+    end
+    local almacen = self.datos.nacionId and Almacen.getDeNacion(self.datos.nacionId)
+    local ctx = {
+        partida = almacen and almacen:getPartida() or nil,
+        misiles = almacen and almacen:getMisiles() or 0,
+        capacidad = almacen and almacen:getCapacidad() or 0,
+        reloj = self.reloj,
+    }
+    for _, pc in ipairs(self.ordenadores) do
+        pc:pintar(ctx)
+    end
 end
 
 function TorrePantallas:pintar()
@@ -144,6 +210,9 @@ function TorrePantallas:pintar()
     g.setShader()
     g.setBlendMode('alpha')
     for _, p in ipairs(self.pantallas) do
+        if p.pc then
+            goto siguiente
+        end
         g.setCanvas(p.lienzo)
         g.origin()
         local w, h = p.lienzo:getDimensions()
@@ -153,6 +222,7 @@ function TorrePantallas:pintar()
         else
             self:pintarMuro(p.k, w, h)
         end
+        ::siguiente::
     end
     g.pop()
 end

@@ -64,6 +64,10 @@ local INICIO_PC = {
     {},
 }
 
+-- También lo usan los puestos de la torre del asentamiento
+-- (batalla/dream/torre_pantallas.lua).
+SalaControl.inicioPC = INICIO_PC
+
 --- Material emisivo con `textura` para todas las mallas de `pieza`.
 local function ponerPantalla(pieza, nombre, textura, brillo)
     local material = dream:newMaterial(nombre)
