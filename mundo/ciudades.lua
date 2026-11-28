@@ -527,6 +527,8 @@ end
 -- 167 m y no se leería: se agranda `agrandar` veces, como la torre de antes.
 Ciudades.hito = {
     agrandar = 6,
+    zoomLejos = 0.09,
+    zoomReal = 0.2,
     carpeta = 'assets/mapa/hito/',
 }
 
@@ -550,21 +552,38 @@ function Ciudades.imagenHito()
     return h.cargado or nil
 end
 
---- Opacidad del hito según `cerca` (el fundido de la maqueta, 0 a 1): entero
--- hasta la mitad, luego se va.
-function Ciudades.alfaHito(cerca)
-    return math.max(0, math.min(1, 2 - 2 * cerca))
+--- Cuánto se agranda la torre con el `zoom`: `agrandar` veces de lejos (en
+-- `zoomLejos`) y su tamaño real de cerca (en `zoomReal`), encogiendo poco a
+-- poco al acercarse (en escala logarítmica, como el zoom).
+function Ciudades.agrandarHito(zoom)
+    local h = Ciudades.hito
+    local t = (math.log(h.zoomReal) - math.log(zoom)) / (math.log(h.zoomReal) - math.log(h.zoomLejos))
+    t = math.max(0, math.min(1, t))
+    return h.agrandar ^ t
 end
 
---- Lo alto del hito con su aguja (unidades del mapa) por lo que se ve de él
--- ahora, o 0 si no está: los letreros de la ciudad van encima.
-function Ciudades.altoHito()
+--- Pie de la torre de la ciudad: la plaza del centro de su plano (la maqueta
+-- la apunta; se recuerda para cuando de lejos no hay maqueta) o su punto.
+function Ciudades.pieTorre(ciudad, maqueta)
+    local t = maqueta and maqueta.meta.torre
+    if t then
+        ciudad.pieTorre = { ciudad.x + t[1], ciudad.y + t[2], t[3] }
+    end
+    local p = ciudad.pieTorre
+    if p then
+        return p[1], p[2], p[3]
+    end
+    return ciudad.x, ciudad.y, ciudad.altura
+end
+
+--- Lo alto de la torre con su aguja ahora (unidades del mapa), o 0 si no
+-- está: los letreros de la ciudad van encima.
+function Ciudades.altoHito(zoom)
     local h = Ciudades.imagenHito()
     if not h then
         return 0
     end
-    local cerca = require('mundo.maquetas').alfa
-    return h.indice.altoMetros * Ciudades.hito.agrandar * Ciudades.alfaHito(cerca)
+    return h.indice.altoMetros * Ciudades.agrandarHito(zoom or 1)
 end
 
 --- Dibuja el hito con el pie en (x, y, z) del mapa, la corona del `color` del
@@ -575,7 +594,7 @@ function Ciudades.dibujarHito(x, y, z, color, alfa)
     local i = h.indice
     -- Un m del modelo son sqrt(2) unidades de la vista por cada unidad de
     -- la cámara de Blender (que ve el suelo en diagonal).
-    local escala = Ciudades.hito.agrandar * math.sqrt(2) / i.pxPorUnidad
+    local escala = Ciudades.agrandarHito(Ciudades.zoom or 1) * math.sqrt(2) / i.pxPorUnidad
     local vx, vy = Iso.vista(x, y, z)
     g.setColor(1, 1, 1, alfa)
     g.draw(h.imagen, vx, vy, 0, escala, escala, i.anclaX, i.anclaY)
@@ -613,15 +632,14 @@ function Ciudades:piezas(ciudad, lista)
         lista[#lista + 1] = {
             profundidad = Iso.profundidad(x, y),
             dibujar = function()
-                -- Sin doble exposición: primero aparece la ciudad debajo del
-                -- hito opaco y luego el hito se desvanece.
                 if maqueta and cerca > 0 then
-                    Maquetas.dibujar(maqueta, x, y, nil, math.min(1, cerca * 2))
-                    Ciudades.dibujarBandera(x, y, z, color)
+                    Maquetas.dibujar(maqueta, x, y, nil, cerca)
                 end
-                local alfaHito = Ciudades.alfaHito(cerca)
-                if hito and alfaHito > 0 then
-                    Ciudades.dibujarHito(x, y, z, color, alfaHito)
+                -- La torre, siempre, en la plaza del centro: grande de lejos
+                -- y a su tamaño real de cerca (Ciudades.agrandarHito).
+                if hito then
+                    local tx, ty, tz = Ciudades.pieTorre(ciudad, maqueta)
+                    Ciudades.dibujarHito(tx, ty, tz, color, 1)
                 end
             end,
         }

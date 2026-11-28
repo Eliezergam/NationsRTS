@@ -300,6 +300,10 @@ function MaquetaGeometria.hacer(semilla, sitio)
         edificios = #plano.edificios,
     }
     resultado.chimeneas = MaquetaGeometria.chimeneas(plano, x, y)
+    if plano.torre then
+        local t = plano.torre
+        resultado.torre = { (t[1] - x) * 0.1, (t[2] - y) * 0.1, t[3] * 0.1 }
+    end
     if pista then
         resultado.pista = {
             x = (pista.x - x) * 0.1,

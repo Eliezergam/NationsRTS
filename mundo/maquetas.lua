@@ -538,6 +538,7 @@ function Maquetas:hornear(r)
         pista = r.pista,
         recinto = r.recinto,
         chimeneas = r.chimeneas,
+        torre = r.torre,
     }
     if self.carpeta then
         self.pedidos:push({ guardar = self.carpeta .. '/' .. r.clave, imagen = datos, meta = Maquetas.serializar(meta) })

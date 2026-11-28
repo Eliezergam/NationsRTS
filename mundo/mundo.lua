@@ -475,6 +475,7 @@ function Mundo:actualizar(dt, vista)
     self:generar(vista, nil, dt)
     if self.maquetas then
         self.maquetas:ponerZoom(self.zoom or 1)
+        Ciudades.zoom = self.zoom or 1
         self.maquetas:actualizar()
     end
 
@@ -910,7 +911,7 @@ function Mundo:dibujarIconos(media, lejos)
         local nacion = datos and self.sim:nacion(datos.nacion)
         if nacion then
             -- Sobre la aguja del hito, que si no la tapa (Ciudades.hito).
-            local sx, sy = pantalla(ciudad.x, ciudad.y, ciudad.altura + Ciudades.altoHito())
+            local sx, sy = pantalla(ciudad.x, ciudad.y, ciudad.altura + Ciudades.altoHito(zoom))
             iconoRedondo(sx, sy, Tema.px(24), nacion.color, 'escudo', alfa, nacion.capital == datos.id)
         end
     end
@@ -1169,7 +1170,7 @@ function Mundo:dibujarNombres()
         -- `sinNombre`: la ciudad del menú radial abierto (su nombre va en la placa del menú).
         if nacion and datos.id ~= self.sinNombre then
             local capital = nacion.capital == datos.id
-            local vx, vy = Iso.vista(ciudad.x, ciudad.y, ciudad.altura + math.max(350 * cerca, Ciudades.altoHito()))
+            local vx, vy = Iso.vista(ciudad.x, ciudad.y, ciudad.altura + math.max(350 * cerca, Ciudades.altoHito(zoom)))
             vy = vy - (1 - cerca) * Tema.px(44) / zoom
             local nombre = ciudad.nombre
             -- La estrella se dibuja: la fuente no tiene el carácter ★.

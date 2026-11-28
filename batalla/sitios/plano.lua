@@ -99,6 +99,10 @@ Plano.ciudades = {
     ciudad = { medio = 75, pisosCentro = { 2, 4 }, calles = 90 },
 }
 
+-- Medio lado de la plaza de la torre en el centro de la ciudad (px): cabe
+-- el rascacielos del mapa con su zócalo (tools/blender/hito_mapa.py).
+Plano.plazaTorre = 480
+
 -- Edificios de cada mina (ancho y fondo en módulos, pisos, ventanas, nave
 -- diáfana = sin forjado intermedio, patio = solo losa).
 Plano.minas = {
@@ -983,6 +987,13 @@ function Plano:ciudad(t)
     -- Calles secundarias, perfiles y explanadas.
     calles:sembrar(t.calles or 140)
     calles:nivelar()
+    -- Plaza de la torre donde llegan las avenidas: llana y sin edificios
+    -- (el mapa pone ahí el rascacielos de la ciudad, mundo/ciudades.lua).
+    local P = Plano.plazaTorre
+    local zPlaza = self.suelo:altura(centro.x, centro.y)
+    self.suelo:explanarCaja(centro.x, centro.y, P, P, 0, zPlaza, Plano.taludMinimo)
+    self:huella(centro.x - P, centro.y - P, centro.x + P, centro.y + P)
+    self.torre = { centro.x, centro.y, zPlaza }
     -- Edificios a lo largo de las calles.
     self:fachadas(medio, t)
     if os.getenv('PLANO_DEPURAR') then
