@@ -263,6 +263,30 @@ def mazo(arriba, abajo, materiales=('salaGoma', 'torreCableAzul', 'torreCableAma
         T.tubo(mat, pts, radio, lados=6, pasos=2)
 
 
+def columnaServicio(x, y, zMesa, zBandeja, cables=('torreCableAzul', 'torreCableAmarillo', 'salaGoma')):
+    """Columna de servicio de oficina (poste de electrificación): perfil de
+    aluminio de 7 x 4 cm de la mesa a la bandeja del techo, con los cables
+    dentro. Lleva su pie atornillado a la mesa, la brida a la bandeja, dos
+    placas de enchufes y red a media altura y los cables que salen abajo
+    hacia el pasacables. Sustituye a los mazos colgados en el aire."""
+    an, fo = 0.035, 0.02
+    T.cajaEntre('salaAluminio', x - an, y - fo, zMesa, x + an, y + fo, zBandeja, bisel=0.004)
+    # Ranura frontal por donde se ve la tapa del canal.
+    T.cajaEntre('torreRanura', x - an * 0.55, y - fo - 0.001, zMesa + 0.12, x + an * 0.55, y - fo, zBandeja - 0.08)
+    # Pie sobre la mesa y brida a la bandeja.
+    T.cajaEntre('torreMetalOscuro', x - 0.06, y - 0.045, zMesa, x + 0.06, y + 0.045, zMesa + 0.012, bisel=0.003)
+    T.cajaEntre('torreMetalOscuro', x - 0.05, y - 0.035, zBandeja - 0.03, x + 0.05, y + 0.035, zBandeja, bisel=0.003)
+    # Placas de enchufes y de red, de cara al puesto.
+    for z, mat in ((zMesa + 0.32, 'salaPlastico'), (zMesa + 0.5, 'salaPlastico')):
+        T.cajaEntre(mat, x - 0.03, y - fo - 0.008, z, x + 0.03, y - fo, z + 0.12, bisel=0.002)
+        T.cajaEntre('torreRanura', x - 0.012, y - fo - 0.009, z + 0.03, x + 0.012, y - fo - 0.008, z + 0.09)
+    # Cables que salen por abajo hacia el pasacables de la mesa.
+    for j, mat in enumerate(cables):
+        dx = (j - 1) * 0.016
+        pts = [Vector((x + dx, y - fo, zMesa + 0.1)), Vector((x + dx, y - fo - 0.05, zMesa + 0.04)), Vector((x + dx - 0.12, y - fo - 0.1, zMesa + 0.008))]
+        T.tubo(mat, pts, 0.005, lados=6, pasos=3)
+
+
 def salaControl(caja_, plantilla):
     x0, y0, x1, y1 = caja_
     xc = (x0 + x1) / 2
@@ -310,9 +334,12 @@ def salaControl(caja_, plantilla):
     T.bandejaCables((x0 + 0.8, y0 + 1.0, zb), (x0 + 0.8, y1 - 0.7, zb), ancho=0.3, techo=ZS, colores=('salaGoma', 'torreCableAzul'))
     T.bandejaCables((x0 + 0.8, y0 + 1.0, zb), (x1 - 0.8, y0 + 1.0, zb), ancho=0.3, techo=ZS, colores=('salaGoma', 'torreCableNaranja'))
     for xp, yf in mesas:
-        mazo((xp + 0.35, yf + 0.55, zb + 0.03), (xp + 0.2, yf + 0.38, S0 + 0.03 + 0.66))
+        columnaServicio(xp + 0.35, yf + 0.33, S0 + 0.03 + 0.66, zb)
     for dx in (-5.4, 5.4):
-        mazo((xc + dx, y1 - 0.7, zb + 0.03), (xc + dx, ym - 0.3, S0 + 0.6), radio=0.013)
+        # Las repisas de equipos del muro: canal vertical por la pared.
+        T.cajaEntre('salaAluminio', xc + dx - 0.05, y1 - 0.07, S0 + 0.6, xc + dx + 0.05, y1 - 0.01, zb, bisel=0.004)
+        T.cajaEntre('salaAluminio', xc + dx - 0.05, ym - 0.3, S0 + 0.6, xc + dx + 0.05, y1 - 0.07, S0 + 0.66, bisel=0.004)
+        T.bandejaCables((xc + dx, y1 - 0.7, zb), (xc + dx, y1 - 0.08, zb), ancho=0.12, techo=ZS)
         T.cajaEntre('torreMetalOscuro', xc + dx - 0.2, ym - 0.5, S0 + 0.03, xc + dx + 0.2, ym - 0.1, S0 + 0.6, bisel=0.01)
     # Equipamiento de pared.
     T.extintor((x1 - 0.08 + 0.08, y1 - 0.5, S0), (-1, 0))
