@@ -35,6 +35,10 @@ TorrePantallas.distanciaMaxima = 120
 -- Brillo (factor de emisión del motor), como el almacén.
 TorrePantallas.brilloMuro = 1.6
 TorrePantallas.brilloMonitores = 1.8
+-- El mapa del muro: foto en vivo del mapa 2D (Mundo:dibujarFoto) alrededor
+-- del asentamiento, con el zoom del mapa de cerca, cada `refrescoMapa` s.
+TorrePantallas.zoomMapa = 0.07
+TorrePantallas.refrescoMapa = 1
 
 local VERDE = { 0.35, 0.95, 0.55 }
 local AMBAR = { 0.95, 0.75, 0.25 }
@@ -218,8 +222,29 @@ function TorrePantallas:pintarOrdenador(pc)
     pc:pintar(self.ctxPC)
 end
 
+--- Foto del mapa 2D para el bloque de 3 x 2 del muro (nil si no hay mundo).
+function TorrePantallas:fotoMapa()
+    local d = self.datos
+    if not (d.mundo and d.mapaX) then
+        return nil
+    end
+    if (self.reloj - (self.fotoHecha or -math.huge)) < TorrePantallas.refrescoMapa and self.foto then
+        return self.foto
+    end
+    if not self.foto then
+        local w, h = TorrePantallas.ladoMuro[1] * 3, TorrePantallas.ladoMuro[2] * 2
+        self.foto = love.graphics.newCanvas(w, h)
+    end
+    self.fotoHecha = self.reloj
+    if not d.mundo:dibujarFoto(self.foto, d.mapaX, d.mapaY, TorrePantallas.zoomMapa) then
+        self.foto = nil
+    end
+    return self.foto
+end
+
 function TorrePantallas:pintar()
     local g = love.graphics
+    self.mapaVivo = self:fotoMapa()
     g.push('all')
     g.setShader()
     g.setBlendMode('alpha')
@@ -261,11 +286,12 @@ function TorrePantallas:pintarMuro(k, w, h)
         -- abajo, de oeste a este), con un barrido de radar desde su centro.
         local col = (k - 1) % 3
         local fila = k <= 3 and 0 or 1
-        if self.mapa then
-            local iw, ih = self.mapa:getDimensions()
+        local mapa = self.mapaVivo or self.mapa
+        if mapa then
+            local iw, ih = mapa:getDimensions()
             local s = math.max(w * 3 / iw, h * 2 / ih)
             g.setColor(1, 1, 1, 1)
-            g.draw(self.mapa, -col * w + (w * 3 - iw * s) / 2, -fila * h + (h * 2 - ih * s) / 2, 0, s, s)
+            g.draw(mapa, -col * w + (w * 3 - iw * s) / 2, -fila * h + (h * 2 - ih * s) / 2, 0, s, s)
         end
         local cx, cy = w * 1.5 - col * w, h - fila * h
         local a = t * 0.6

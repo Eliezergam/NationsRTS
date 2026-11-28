@@ -682,6 +682,74 @@ function Mundo:lienzoFundido()
     return self.lienzo
 end
 
+--- Foto en vivo del mapa 2D en `lienzo`, centrada en (x, y) del mundo con
+-- `zoom` (como la cámara del mapa): la usan las pantallas de las salas de
+-- control (batalla/dream/torre_pantallas.lua). Dibuja lo que ya está
+-- generado; la vista, el zoom y la cámara del mapa quedan como estaban.
+-- `zoom` tiene que estar fuera del fundido entre capas (el fundido pinta en
+-- un lienzo del tamaño de la ventana).
+function Mundo:dibujarFoto(lienzo, x, y, zoom)
+    local g = love.graphics
+    local w, h = lienzo:getDimensions()
+    -- La cámara del mapa va en coordenadas de la vista isométrica (mundo/iso.lua).
+    x, y = Iso.vista(x, y, math.max(0, self.terreno:altura(x, y)))
+    local antes = { vista = self.vista, zoom = self.zoom, camara = self.camara, sinNombre = self.sinNombre, antesDeFichas = self.antesDeFichas, ciudades = Ciudades.zoom }
+    local vw, vh = w / zoom, h / zoom
+    self.vista = { x = x - vw / 2, y = y - vh / 2, w = vw, h = vh }
+    self.zoom = zoom
+    self.camara = { x = x, y = y, zoom = zoom }
+    self.sinNombre = nil
+    self.antesDeFichas = nil
+    Ciudades.zoom = zoom
+    -- Las ciudades de esta vista (las de siempre son las de la cámara del mapa).
+    antes.activas = self.activas
+    local activas, visto = {}, {}
+    local m = 2000
+    local amplia = { x = self.vista.x - m, y = self.vista.y - m, w = vw + m * 2, h = vh + m * 2 }
+    for _, c in ipairs(self.comarcas:visibles(amplia)) do
+        for _, ciudad in ipairs(c.ciudades or {}) do
+            if ciudad.plaza and not visto[ciudad] then
+                visto[ciudad] = true
+                activas[#activas + 1] = ciudad
+            end
+        end
+    end
+    self.activas = activas
+    if self.maquetas then
+        self.maquetas:ponerZoom(zoom)
+    end
+    g.push('all')
+    g.setCanvas({ lienzo, depthstencil = false })
+    g.origin()
+    g.setShader()
+    g.setDepthMode()
+    g.setBlendMode('alpha')
+    g.clear(0.16, 0.2, 0.22, 1)
+    g.translate(w / 2, h / 2)
+    g.scale(zoom)
+    g.translate(-x, -y)
+    -- Lo que se pinta en px de pantalla (iconos, nombres) pide el tamaño de
+    -- la ventana: mientras tanto, el del lienzo.
+    local tamano = g.getDimensions
+    g.getDimensions = function()
+        return w, h
+    end
+    local ok, fallo = pcall(self.dibujar, self)
+    g.getDimensions = tamano
+    g.pop()
+    self.vista, self.zoom, self.camara = antes.vista, antes.zoom, antes.camara
+    self.sinNombre, self.antesDeFichas = antes.sinNombre, antes.antesDeFichas
+    self.activas = antes.activas
+    Ciudades.zoom = antes.ciudades
+    if self.maquetas then
+        self.maquetas:ponerZoom(antes.zoom or 1)
+    end
+    if not ok then
+        print('MAPA foto: ' .. tostring(fallo))
+    end
+    return ok
+end
+
 function Mundo:dibujar()
     local g = love.graphics
     local vista = self.vista or { x = -1e9, y = -1e9, w = 2e9, h = 2e9 }

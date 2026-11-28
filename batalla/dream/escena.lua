@@ -700,6 +700,10 @@ function EscenaDream.nueva(mundo, combate)
         self.torreSitio:ponerPantallas({
             nacion = defensor and defensor.nombre,
             nacionId = defensor and defensor.id,
+            -- El mapa 2D en vivo del muro (Mundo:dibujarFoto).
+            mundo = mundo,
+            mapaX = combate and combate.sitio and combate.sitio.mapaX,
+            mapaY = combate and combate.sitio and combate.sitio.mapaY,
             color = defensor and defensor.color,
             sitio = combate and combate.sitio and combate.sitio.nombre,
             -- Fracción del día del reloj (0 al amanecer, las 6:00).

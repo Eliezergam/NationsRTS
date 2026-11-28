@@ -309,15 +309,47 @@ local function aEscala(w, h, f)
     g.pop()
 end
 
+-- Foto del mapa en vivo: zoom como el del mapa con iconos y nombres, y cada
+-- cuánto se rehace (s).
+SalaControl.zoomMapa = 0.07
+SalaControl.refrescoMapa = 1
+
+--- Foto en vivo del mapa 2D centrada en la capital de la nación del
+-- almacén (nil si no hay mundo o capital).
+function SalaControl:fotoMapa()
+    local mundo = SalaControl.mundo
+    local sim = mundo and mundo.sim
+    local nacion = sim and sim:nacion(self.almacen:getNacion())
+    local capital = nacion and sim:sitio(nacion.capital)
+    if not capital then
+        return nil
+    end
+    local ahora = love.timer.getTime()
+    if self.foto and ahora - (self.fotoHecha or 0) < SalaControl.refrescoMapa then
+        return self.foto
+    end
+    if not self.foto then
+        self.foto = love.graphics.newCanvas(Muro.ancho, Muro.alto)
+    end
+    self.fotoHecha = ahora
+    if not mundo:dibujarFoto(self.foto, capital.x, capital.y, SalaControl.zoomMapa) then
+        self.foto = nil
+    end
+    return self.foto
+end
+
 --- Pinta la fuente `clave` (almacen/pc/muro.lua) en (0, 0, w, h).
 function SalaControl:pintarFuente(clave, w, h)
     local g = love.graphics
     g.setColor(1, 1, 1, 1)
     if clave == 'mapa' then
-        -- Que llene la parte entera (recorta lo que sobre).
-        local iw, ih = self.mapa:getDimensions()
+        -- El mapa 2D en vivo alrededor de la capital (Mundo:dibujarFoto) o,
+        -- sin partida, la imagen guardada. Que llene la parte entera.
+        local mapa = self:fotoMapa() or self.mapa
+        local iw, ih = mapa:getDimensions()
         local s = math.max(w / iw, h / ih)
-        g.draw(self.mapa, (w - iw * s) / 2, (h - ih * s) / 2, 0, s, s)
+        g.setColor(1, 1, 1, 1)
+        g.draw(mapa, (w - iw * s) / 2, (h - ih * s) / 2, 0, s, s)
     elseif clave == 'nacion' then
         aEscala(w, h, function(ew, eh)
             self:pintarNacion(self.partida, ew, eh)

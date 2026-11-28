@@ -262,6 +262,8 @@ end
 
 local function empezar(semilla)
     mundo = Mundo.nuevo(semilla)
+    -- El mapa en vivo de los muros de pantallas del almacén (almacen/sala.lua).
+    require('almacen.sala').mundo = mundo
     -- Partida nueva: lo del almacén empieza vacío (si se carga una guardada,
     -- lo pone su sección) y no se autoguarda hasta que el mundo esté hecho.
     MemoriaAlmacen.cargar(nil)
