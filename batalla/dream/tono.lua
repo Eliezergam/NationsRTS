@@ -32,6 +32,8 @@ Tono.__index = Tono
 Tono.exposicion = 1.7
 -- Saturación tras la curva (1 = la de antes; menos, colores más apagados).
 Tono.saturacion = 0.72
+-- Balance de blancos (multiplica la luz lineal por canal): 1, 1, 1 neutro.
+Tono.balance = { 1, 1, 1 }
 
 -- Exposición por la luz que llega (Valeria, con la atmósfera física de
 -- batalla/dream/atmosfera.lua): como un fotómetro de luz incidente, la
@@ -105,6 +107,7 @@ end
 local codigo = [[
 uniform float exposicion;
 uniform float saturacion;
+uniform vec3 balance;
 #ifdef AFILADO
 uniform float afilado;
 uniform vec2 texelAfilado;
@@ -174,7 +177,7 @@ vec4 effect(vec4 color, Image lienzo, vec2 uv, vec2 sc) {
     float luz = luzDirecta + dot(Texel(luzCielo, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722));
     e *= clamp(pow(medidor.x / max(luz, 1e-5), medidor.y), medidor.z, medidor.w);
 #endif
-    vec3 lineal = pow(max(c, vec3(0.0)), vec3(2.2)) * e;
+    vec3 lineal = pow(max(c, vec3(0.0)), vec3(2.2)) * e * balance;
     vec3 ap1 = vec3(dot(A_AP1_R, lineal), dot(A_AP1_G, lineal), dot(A_AP1_B, lineal));
     vec3 tono = curvaFilmica(ap1);
     vec3 srgb = vec3(dot(A_SRGB_R, tono), dot(A_SRGB_G, tono), dot(A_SRGB_B, tono));
@@ -242,6 +245,7 @@ function Tono:terminar(fuente, destino)
     love.graphics.setShader(sombreador)
     sombreador:send('exposicion', Tono.exposicion)
     sombreador:send('saturacion', Tono.saturacion)
+    sombreador:send('balance', Tono.balance)
     love.graphics.setColor(1, 1, 1, 1)
     local ancho = destino and destino:getWidth() or love.graphics.getDimensions()
     love.graphics.draw(fuente, 0, 0, 0, ancho / fuente:getPixelWidth())

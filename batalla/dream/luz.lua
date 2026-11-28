@@ -237,6 +237,48 @@ function Luz.configurarMotor(calidad)
     dream:setBloom()
 end
 
+-- Visita a una ciudad o una mina (el dueño, 28-nov: «que se vea como los
+-- ejemplos de 3Dream»): sin la pelea sobra rendimiento, así que de día el
+-- cielo es un panorama HDR real (reflejos de verdad en cristal y metal) y
+-- hay resplandor en lo que brilla. De noche, la atmósfera de siempre (el
+-- panorama es de una hora fija).
+Luz.panoramaVisita = 'assets/almacen/cielo.hdr'
+Luz.resplandorVisita = { -1, 0.5, 0.12, 0.35 } -- calidad (-1: la elige 3Dream), resolución, tamaño, fuerza
+-- Imagen de la visita (28-nov: «muy blanco, que se vea más cálido y más
+-- colorido»): menos exposición que la batalla con el HDR, más saturación y
+-- luz cálida. La batalla sigue apagada (17-nov: campo hostil).
+Luz.tonoVisita = { exposicion = 1.3, saturacion = 1.12, balance = { 1.1, 1.0, 0.84 } }
+-- Neblina de la visita: la tercera parte (de lejos lo dejaba todo gris).
+Luz.nieblaVisita = 0.003
+
+--- Ajustes del motor para la visita (`activo`) o para lo demás; `fraccion`,
+-- la fracción del día (0 amanecer, 0,56 atardecer). Antes de `dream:init()`.
+function Luz.ajustesVisita(activo, fraccion)
+    local deDia = fraccion ~= nil and fraccion > 0.03 and fraccion < 0.53
+    local ruta = activo and deDia and Luz.panoramaVisita or Luz.panorama
+    if ruta ~= Luz.panoramaActivo then
+        panorama = ruta and CieloHDRI.nuevo(ruta) or nil
+        Luz.panoramaActivo = ruta
+        -- Que el cielo y sus reflejos se rehagan con el panorama nuevo.
+        estado.giroPanorama = nil
+        if ibl then
+            ibl.capturas = 0
+        end
+    end
+    local Tono = require('batalla.dream.tono')
+    if not Luz.tonoBatalla then
+        Luz.tonoBatalla = { exposicion = Tono.exposicion, saturacion = Tono.saturacion, balance = Tono.balance }
+    end
+    local t = activo and Luz.tonoVisita or Luz.tonoBatalla
+    Tono.exposicion, Tono.saturacion, Tono.balance = t.exposicion, t.saturacion, t.balance
+    Luz.nieblaActual = activo and Luz.nieblaVisita or nil
+    if activo then
+        dream:setBloom(unpack(Luz.resplandorVisita))
+    else
+        dream:setBloom()
+    end
+end
+
 --- Sol y luna, cada uno con su sombra. La hora se pone con `Luz.actualizar`.
 function Luz.nuevas()
     local sol = dream:newLight('sun')
@@ -393,7 +435,7 @@ function Luz.actualizar(sol, luna, hora, activas)
     Tono.luzDirecta = Luz.brilloSol * (0.2126 * tr + 0.7152 * tg + 0.0722 * tb) * math.max(altura, 0)
         + Luz.brilloLuna * noche * yl * math.max(-altura, 0)
     -- El color de la niebla lo da la franja del horizonte (ibl.horizonte).
-    dream:setFog(Luz.densidadNiebla, dream.vec3(0.5, 0.6, 0.7), 0)
+    dream:setFog(Luz.nieblaActual or Luz.densidadNiebla, dream.vec3(0.5, 0.6, 0.7), 0)
     if oclusion then
         if paso > 0 then
             oclusion:ponerLuz(d, 1)

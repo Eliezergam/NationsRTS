@@ -579,6 +579,14 @@ end
 
 function EscenaDream.nueva(mundo, combate)
     configurarMotor()
+    -- Cielo HDR y resplandor de la visita, o los de siempre (batalla/dream/luz.lua).
+    do
+        local sim = mundo and mundo.sim
+        local ahora = sim and sim:ahora() or 0
+        local fraccion = EscenaDream.fraccionFija or (ahora - math.floor(ahora))
+        Luz.ajustesVisita(combate and combate.visita and true or false, fraccion)
+        dream:init()
+    end
     local inicio = love.timer.getTime()
     -- Las texturas del estilo se pintan en un hilo mientras se genera el suelo.
     Recursos.empezar()
