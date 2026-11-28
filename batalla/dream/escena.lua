@@ -687,6 +687,8 @@ function EscenaDream.nueva(mundo, combate)
     local defensor = combate and combate.defensor
     if self.suelo.plano and self.suelo.plano.torre then
         self.torre = require('batalla.sitios.torre').nueva(self.suelo.plano, self.suelo:getColisiones())
+        -- Quien va a pie pisa sus suelos y choca con sus paredes (batalla/caminante.lua).
+        self.suelo.torreAsentamiento = self.torre
         if self.torre and os.getenv('TORRE_DEPURAR') then
             self.suelo.fisicaRobots = self.suelo.fisicaRobots or require('batalla.robots.fisica').batalla(self.suelo)
             self.torre:comprobar(self.suelo.fisicaRobots)
@@ -709,6 +711,8 @@ function EscenaDream.nueva(mundo, combate)
             end,
         })
     end
+    -- Sentarse a los ordenadores de la sala de control (batalla/torre_uso_pc.lua).
+    self.usoPC = self.torreSitio and self.torre and require('batalla.torre_uso_pc').nuevo(self) or nil
     self.dreamEdificio = self.conversor:desdeMalla(self.suelo.mallaEdificio, {
         nombre = 'edificio',
         rugosidad = 0.72,
@@ -1355,6 +1359,9 @@ end
 
 function EscenaDream:actualizar(dt)
     Escena.actualizar(self, dt)
+    if self.usoPC then
+        self.usoPC:actualizar(dt)
+    end
     -- Viento de la vegetación (batalla/dream/viento.lua): el de las partículas.
     Viento.tiempo = (Viento.tiempo + dt) % 3600
     if self.efectos then
@@ -1947,9 +1954,56 @@ function EscenaDream:dibujar()
     Escena.dibujarAvisos(self)
     Escena.dibujarRotulo(self)
     Escena.dibujarPanelDespliegue(self)
+    if self.usoPC then
+        self.usoPC:dibujar()
+    end
     love.graphics.setColor(0.82, 0.92, 1, 1)
     love.graphics.print('Comparador 3DreamEngine (--dream)', 16, love.graphics.getHeight() - 28)
     love.graphics.pop()
+end
+
+-- Entrada: primero el ordenador de la torre si se está usando o se pulsa E
+-- delante de uno (batalla/torre_uso_pc.lua); si no, la de la batalla.
+
+function EscenaDream:tecla(tecla)
+    if self.usoPC and self.usoPC:tecla(tecla) then
+        return nil
+    end
+    return Escena.tecla(self, tecla)
+end
+
+function EscenaDream:texto(t)
+    if self.usoPC then
+        self.usoPC:texto(t)
+    end
+end
+
+function EscenaDream:pulsar(x, y, boton)
+    if self.usoPC and self.usoPC:raton('pulsar', x, y, boton) then
+        return
+    end
+    return Escena.pulsar(self, x, y, boton)
+end
+
+function EscenaDream:soltar(x, y, boton)
+    if self.usoPC and self.usoPC:raton('soltar', x, y, boton) then
+        return
+    end
+    return Escena.soltar(self, x, y, boton)
+end
+
+function EscenaDream:mover(x, y, dx, dy)
+    if self.usoPC and self.usoPC:raton('mover', x, y) then
+        return
+    end
+    return Escena.mover(self, x, y, dx, dy)
+end
+
+function EscenaDream:rueda(dy)
+    if self.usoPC and self.usoPC:rueda(dy) then
+        return
+    end
+    return Escena.rueda(self, dy)
 end
 
 return EscenaDream

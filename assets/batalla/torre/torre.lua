@@ -2,6 +2,7 @@
 -- Metros, con el pie del rascacielos en el origen: x al este, y al norte, z arriba.
 -- colisiones: { cx, cy, cz, hx, hy, hz } (centro y medio lado). luces: { x, y, z, r, g, b,
 -- alcance, tipo }. balizas: { x, y, z, r, g, b, ritmo } (destellos por segundo, 0 fija).
+-- puestos: { x, y, z, nx, ny, alto } centro de la pantalla de cada PC, hacia donde mira y su alto.
 -- giros: velocidad en rad/s alrededor del eje (el origen del objeto).
 return {
     entrada = { 0, -33.2, 2 },
@@ -117,6 +118,16 @@ return {
         { 1.67, -1.67, 146.275, 0.1, 1, 0.25, 0 },
         { -1.67, 1.67, 146.275, 0.1, 0.35, 1, 0 },
         { 2.6, 0, 152.3, 1, 0.45, 0.05, 0.5 },
+    },
+    puestos = {
+        { -21.6, -10.318, 3.11, 0, -1, 0.392 },
+        { -19.2, -10.318, 3.11, 0, -1, 0.392 },
+        { -16.8, -10.318, 3.11, 0, -1, 0.392 },
+        { -14.4, -10.318, 3.11, 0, -1, 0.392 },
+        { -21.6, -6.518, 3.11, 0, -1, 0.392 },
+        { -19.2, -6.518, 3.11, 0, -1, 0.392 },
+        { -16.8, -6.518, 3.11, 0, -1, 0.392 },
+        { -14.4, -6.518, 3.11, 0, -1, 0.392 },
     },
     colisiones = {
         { 0, 0, -0.2, 48, 48, 0.2 },

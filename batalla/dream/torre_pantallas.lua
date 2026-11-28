@@ -160,6 +160,8 @@ function TorrePantallas:ordenador(k)
     end
     self.ordenadores = self.ordenadores or {}
     self.ordenadores[#self.ordenadores + 1] = pc
+    self.porPuesto = self.porPuesto or {}
+    self.porPuesto[k] = pc
     return pc
 end
 
@@ -187,21 +189,33 @@ function TorrePantallas:actualizar(dt, distancia, estadoTorre)
 end
 
 --- Los escritorios de los puestos con los datos de la nación dueña (los
--- mismos que leen en el almacén).
+-- mismos que leen en el almacén). El que se está usando
+-- (batalla/torre_uso_pc.lua) lo pinta él cada cuadro.
 function TorrePantallas:pintarOrdenadores()
     if not self.ordenadores then
         return
     end
     local almacen = self.datos.nacionId and Almacen.getDeNacion(self.datos.nacionId)
-    local ctx = {
+    self.ctxPC = {
         partida = almacen and almacen:getPartida() or nil,
         misiles = almacen and almacen:getMisiles() or 0,
         capacidad = almacen and almacen:getCapacidad() or 0,
         reloj = self.reloj,
     }
     for _, pc in ipairs(self.ordenadores) do
-        pc:pintar(ctx)
+        if not pc.enUso then
+            pc:pintar(self.ctxPC)
+        end
     end
+end
+
+--- Vuelve a pintar un ordenador con los datos de la última lectura.
+function TorrePantallas:pintarOrdenador(pc)
+    if not self.ctxPC then
+        self:pintarOrdenadores()
+    end
+    self.ctxPC.reloj = self.reloj
+    pc:pintar(self.ctxPC)
 end
 
 function TorrePantallas:pintar()

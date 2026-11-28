@@ -47,13 +47,34 @@ function Caminante.nuevo(suelo, tropas, camara, x, y, rumbo)
     self.vz = 0
     self.enAire = false
     self.x, self.y = self:sitioLibre(x, y)
+    -- Al bajar dentro de la torre: sobre su suelo (el zócalo está a 2 m del
+    -- terreno), no debajo; las mesas y lo más alto no cuentan.
+    local h = self.suelo:altura(self.x, self.y)
+    self.zPies = h + Caminante.bajarHasta
     self.zPies = self:alturaSuelo(self.x, self.y)
     return self
 end
 
---- Altura del suelo que se pisa en (x, y) (el fondo, aunque haya agua).
+-- Peldaño más alto que se sube andando y alto del cuerpo (px), para los
+-- suelos y las paredes de la torre del asentamiento (batalla/sitios/torre.lua).
+Caminante.pasoMaximo = 5
+-- Al bajar a pie, lo más alto (px sobre el terreno) que se puede pisar.
+Caminante.bajarHasta = 20
+Caminante.altoCuerpo = 18
+
+--- Altura del suelo que se pisa en (x, y) (el fondo, aunque haya agua): el
+-- terreno o, dentro de la torre, el peldaño o el suelo que hay debajo.
 function Caminante:alturaSuelo(x, y)
-    return self.suelo:altura(x, y)
+    local h = self.suelo:altura(x, y)
+    local torre = self.suelo.torreAsentamiento
+    if torre then
+        local zPies = self.zPies or h
+        local piso = torre:pisoEn(x / 10, -y / 10, zPies / 10, Caminante.pasoMaximo / 10)
+        if piso and piso * 10 > h then
+            h = piso * 10
+        end
+    end
+    return h
 end
 
 --- Nivel del agua en (x, y), o nil si no hay.
@@ -74,8 +95,13 @@ function Caminante:aguaHonda(x, y)
     return nivel - self.suelo:altura(x, y) > Caminante.profundidadMaxima
 end
 
---- Ojo del caminante (x, y, z en px).
+--- Ojo del caminante (x, y, z en px). Con `fijo` (sentado a un PC:
+-- batalla/torre_uso_pc.lua), el de esa pose.
 function Caminante:ojo()
+    local f = self.fijo
+    if f then
+        return f.x, f.y, f.z
+    end
     local z = self.zPies + Caminante.alturaOjo
     -- Vadeando, el ojo nunca queda bajo el agua.
     local nivel = self:nivelAgua(self.x, self.y)
@@ -220,6 +246,12 @@ function Caminante:apartar(x, y)
             x, y = fueraDeCaja(x, y, h.cx, h.cy, h.ang, h.hx + radio, h.hy + radio)
         end
     end
+    -- Paredes, mamparas, mesas y puertas de la torre del asentamiento.
+    local torre = suelo.torreAsentamiento
+    if torre and self.zPies then
+        local mx, my = torre:apartar(x / 10, -y / 10, self.zPies / 10, radio / 10, Caminante.altoCuerpo / 10, Caminante.pasoMaximo / 10)
+        x, y = mx * 10, -my * 10
+    end
     -- Edificio del sitio (un cuadrado alineado con los ejes).
     local sitio = suelo.sitio
     if sitio and not suelo.plano and suelo:ocupado(x, y, radio) then
@@ -280,6 +312,10 @@ end
 
 --- Un cuadro: caminar, chocar y seguir el relieve. Devuelve si hubo entrada.
 function Caminante:actualizar(dt)
+    if self.fijo then
+        self.rumbo, self.inclinacion = self.fijo.rumbo, self.fijo.inclinacion
+        return false
+    end
     dt = math.min(dt, 0.1)
     local qx, qy = self:velocidadPedida()
     local f = Controlador.fraccion(Caminante.aceleracion, dt)

@@ -68,6 +68,7 @@ def escribirLua(datos, ruta):
         '-- Metros, con el pie del rascacielos en el origen: x al este, y al norte, z arriba.',
         '-- colisiones: { cx, cy, cz, hx, hy, hz } (centro y medio lado). luces: { x, y, z, r, g, b,',
         "-- alcance, tipo }. balizas: { x, y, z, r, g, b, ritmo } (destellos por segundo, 0 fija).",
+        '-- puestos: { x, y, z, nx, ny, alto } centro de la pantalla de cada PC, hacia donde mira y su alto.',
         '-- giros: velocidad en rad/s alrededor del eje (el origen del objeto).',
         'return {',
         '    entrada = %s,' % tabla(datos['entrada']),
@@ -92,6 +93,10 @@ def escribirLua(datos, ruta):
     lineas.append('    balizas = {')
     for b in datos['balizas']:
         lineas.append('        %s,' % tabla([float(v) for v in b]))
+    lineas.append('    },')
+    lineas.append('    puestos = {')
+    for q in datos.get('puestos', []):
+        lineas.append('        %s,' % tabla([float(v) for v in q]))
     lineas.append('    },')
     lineas.append('    colisiones = {')
     for c in datos['colisiones']:

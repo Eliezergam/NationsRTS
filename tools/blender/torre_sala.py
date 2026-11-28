@@ -319,6 +319,12 @@ def salaControl(caja_, plantilla):
             c = sum((Vector(e) for e in esquinas), Vector()) / 4
             with T.suelta('pantallaPC%d' % k, c):
                 T.quad('torrePantalla', esquinas)
+            # Para usar el PC en el juego (batalla/torre_uso_pc.lua): centro de
+            # la pantalla, hacia dónde mira y su alto.
+            e0, e1, e3 = Vector(esquinas[0]), Vector(esquinas[1]), Vector(esquinas[3])
+            normal = (e1 - e0).cross(e3 - e0).normalized()
+            T.E.datos.setdefault('puestos', []).append(
+                tuple(round(v, 3) for v in (c.x, c.y, c.z, normal.x, normal.y, (e3 - e0).length)))
             T.colisionCaja(xp - 0.9, yf - 0.4, S0, xp + 0.9, yf + 0.4, S0 + 0.8)
             mesas.append((xp, yf))
             k += 1

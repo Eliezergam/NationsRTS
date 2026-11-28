@@ -5167,6 +5167,10 @@ function love.textinput(texto)
         almacenVista:texto(texto)
         return
     end
+    -- Escribir en un ordenador de la torre del asentamiento (batalla/torre_uso_pc.lua).
+    if batalla and batalla.texto then
+        batalla:texto(texto)
+    end
     arsenal:texto(texto)
 end
 

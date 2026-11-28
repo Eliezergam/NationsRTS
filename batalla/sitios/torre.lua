@@ -216,6 +216,62 @@ function TorreAsentamiento:comprobar(fisica)
     self.apertura = guardada
 end
 
+-- Para quien camina (batalla/caminante.lua) ----------------------------------------
+
+--- Todas las cajas que ocupan sitio, puertas incluidas (en su posición de
+-- ahora), como formas del registro de colisiones (m).
+function TorreAsentamiento:formas()
+    if not self.listaFormas then
+        local lista = {}
+        for _, c in ipairs(self.cajas) do
+            lista[#lista + 1] = c.forma
+        end
+        for _, p in ipairs(self.puertas) do
+            if p.colision then
+                lista[#lista + 1] = p.colision.forma
+            end
+        end
+        self.listaFormas = lista
+    end
+    return self.listaFormas
+end
+
+--- Lo más alto que se pisa en (x, y) m con los pies a `zPies` m: la cara de
+-- arriba de las cajas que no pasan de `paso` m sobre los pies (peldaños,
+-- el zócalo, el suelo de las salas). nil si no hay ninguna debajo.
+function TorreAsentamiento:pisoEn(x, y, zPies, paso)
+    local mejor
+    local tope = zPies + paso
+    for _, f in ipairs(self:formas()) do
+        if f.z1 <= tope and math.abs(x - f.x) <= f.hx and math.abs(y - f.y) <= f.hy then
+            if not mejor or f.z1 > mejor then
+                mejor = f.z1
+            end
+        end
+    end
+    return mejor
+end
+
+--- Saca el círculo de radio `radio` m en (x, y) de las cajas que cortan el
+-- cuerpo (de `paso` m sobre los pies hasta `alto` m): paredes, mamparas,
+-- mesas, puertas cerradas. Devuelve x, y.
+function TorreAsentamiento:apartar(x, y, zPies, radio, alto, paso)
+    for _, f in ipairs(self:formas()) do
+        if f.z1 > zPies + paso and f.z0 < zPies + alto then
+            local a, b = f.hx + radio, f.hy + radio
+            local dx, dy = x - f.x, y - f.y
+            if math.abs(dx) < a and math.abs(dy) < b then
+                if a - math.abs(dx) < b - math.abs(dy) then
+                    x = f.x + (dx >= 0 and a or -a)
+                else
+                    y = f.y + (dy >= 0 and b or -b)
+                end
+            end
+        end
+    end
+    return x, y
+end
+
 --- Metros que se ha corrido la hoja `nombre` desde cerrada (con su signo).
 function TorreAsentamiento:desplazamiento(nombre)
     local p = self.puertas[nombre]
