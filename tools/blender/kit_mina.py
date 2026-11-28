@@ -16,7 +16,7 @@ Piezas (paso 1):
   pilar      pilar de acero en H de 4,3 m con placa base, cartelas y pernos
   muro       muro de 4 m: zócalo de hormigón de 0,6 m, chapa trapezoidal, largueros y remate
   muroPuerta muro con puerta enrollable de 3 x 3,2 m, marco con franjas de aviso
-  techo      techo de chapa de 4 x 4 m con correas, a un agua (5°)
+  techo      techo de chapa de 4 x 4 m con correas, plano (cubierta continua)
 """
 import bpy
 import bmesh
@@ -484,10 +484,15 @@ def portonRecinto(m, x=0.0):
 
 
 def techo(m, x=0.0):
+    """Un módulo de la cubierta de una nave: chapa ondulada sobre correas.
+    Plana, para que los módulos seguidos formen una sola cubierta continua
+    (con 5° por módulo, cada fila subía 35 cm y volvía a caer con su propio
+    canalón: dientes de sierra a rayas vistos desde arriba; el dueño, 28-nov).
+    El borde lo remata el muro (su remate de acero)."""
     r = raiz('techo')
     r.location = (x, 0, ALTO)
     L = MODULO
-    pend = math.radians(5)
+    pend = 0.0
     # Correas de acero (perfiles en C) a lo ancho.
     for k in range(4):
         y = 0.15 + k * (L - 0.3) / 3
@@ -496,7 +501,6 @@ def techo(m, x=0.0):
     t = chapaOndulada('chapaTecho', 0.0, L, 0.0, L / math.cos(pend), 0.0, m['chapa'], r, 0.035, 0.25, -1)  # ondas hacia arriba, valles sobre las correas
     t.rotation_euler = (-(math.radians(90) - pend), 0, 0)
     t.location = (0, 0, 0.12)
-    caja('canalon', (L / 2, -0.05, 0.12), (L, 0.12, 0.1), m['acero'], r, 0.01)
     vacio('union_abajo', (L / 2, L / 2, 0), r)
     return r
 
