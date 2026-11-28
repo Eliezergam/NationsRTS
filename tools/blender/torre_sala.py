@@ -106,7 +106,11 @@ def mampara(eje, f, a, b, hueco=None, modulo=1.5):
         _caja(eje, t0, f - 0.04, z1 - 0.06, t1, f + 0.04, z1, 'salaAluminio', 0.003)
         _colision(eje, t0, f - 0.05, z0, t1, f + 0.05, z1)
     if hueco is not None:
-        _caja(eje, hueco[0], f - 0.05, S0 + 2.4, hueco[1], f + 0.05, z1, 'salaAluminio', 0.003)
+        # Travesaño sobre la puerta y montante fijo de vidrio hasta arriba
+        # (antes, un bloque macizo de aluminio que tapaba el muro de pantallas).
+        _caja(eje, hueco[0], f - 0.05, S0 + 2.4, hueco[1], f + 0.05, S0 + 2.5, 'salaAluminio', 0.003)
+        _caja(eje, hueco[0] + 0.03, f - 0.006, S0 + 2.5, hueco[1] - 0.03, f + 0.006, z1 - 0.06, 'torreVidrioInterior')
+        _caja(eje, hueco[0], f - 0.04, z1 - 0.06, hueco[1], f + 0.04, z1, 'salaAluminio', 0.003)
         for t in hueco:
             _caja(eje, t - 0.04, f - 0.05, z0, t + 0.04, f + 0.05, S0 + 2.4, 'salaAluminio', 0.003)
     # Banda opaca hasta el techo del vestíbulo.

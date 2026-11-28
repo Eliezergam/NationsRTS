@@ -242,27 +242,27 @@ function TorrePantallas:pintarMuro(k, w, h)
     local d = self.datos
     local color = d.color or CIAN
     local t = self.reloj
-    if k == 1 or k == 2 or k == 4 or k == 5 then
-        -- El mapa en cuatro trozos (el bloque de 2 x 2 de la izquierda y el centro).
+    if k <= 6 then
+        -- El mapa entero en el bloque de 3 x 2 del centro (1..3 arriba, 4..6
+        -- abajo, de oeste a este), con un barrido de radar desde su centro.
+        local col = (k - 1) % 3
+        local fila = k <= 3 and 0 or 1
         if self.mapa then
             local iw, ih = self.mapa:getDimensions()
-            local col = (k == 1 or k == 4) and 0 or 1
-            local fila = k <= 3 and 0 or 1
-            local s = math.max(w * 2 / iw, h * 2 / ih)
+            local s = math.max(w * 3 / iw, h * 2 / ih)
             g.setColor(1, 1, 1, 1)
-            g.draw(self.mapa, -col * w + (w * 2 - iw * s) / 2, -fila * h + (h * 2 - ih * s) / 2, 0, s, s)
+            g.draw(self.mapa, -col * w + (w * 3 - iw * s) / 2, -fila * h + (h * 2 - ih * s) / 2, 0, s, s)
         end
-        -- Barrido de radar encima.
-        g.setColor(color[1], color[2], color[3], 0.35)
-        local cx, cy = (k == 1 or k == 4) and w or 0, k <= 3 and h or 0
+        local cx, cy = w * 1.5 - col * w, h - fila * h
         local a = t * 0.6
+        g.setColor(color[1], color[2], color[3], 0.35)
         g.setLineWidth(3)
-        g.line(cx, cy, cx + math.cos(a) * w * 2, cy + math.sin(a) * w * 2)
+        g.line(cx, cy, cx + math.cos(a) * w * 3, cy + math.sin(a) * w * 3)
         g.setLineWidth(1)
         if k == 1 then
             marco(w, h, 'MAPA · ' .. (d.sitio or 'ASENTAMIENTO'):upper(), L.titulo, color)
         end
-    elseif k == 3 then
+    elseif k == 7 then
         marco(w, h, 'NACIÓN', L.titulo, color)
         g.setColor(color[1], color[2], color[3], 1)
         g.setFont(L.grande)
@@ -273,7 +273,7 @@ function TorrePantallas:pintarMuro(k, w, h)
         g.print('Hora local  ' .. horaTexto(d.hora and d.hora()), 22, 190)
         g.setColor(VERDE)
         g.print('ENLACE CON LA CAPITAL  ACTIVO', 22, 230)
-    elseif k == 6 then
+    elseif k == 8 then
         marco(w, h, 'TORRE', L.titulo, CIAN)
         local e = self.estadoTorre or {}
         g.setFont(L.dato)
@@ -292,8 +292,8 @@ function TorrePantallas:pintarMuro(k, w, h)
             g.printf(f[2], 0, y, w - 22, 'right')
         end
     else
-        -- Laterales (7..10): carga de los servidores y red en curvas.
-        marco(w, h, k <= 8 and 'CARGA DE SERVIDORES' or 'RED', L.titulo, CIAN)
+        -- Laterales del este (9 y 10): carga de los servidores y red en curvas.
+        marco(w, h, k == 9 and 'CARGA DE SERVIDORES' or 'RED', L.titulo, CIAN)
         local base = k * 1.7
         g.setColor(CIAN[1], CIAN[2], CIAN[3], 0.9)
         g.setLineWidth(2)
