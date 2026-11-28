@@ -92,7 +92,54 @@ function Colisiones:quitar(c)
     end
 end
 
---- `fn(suceso, colision)` con suceso 'puesta' o 'quitada'.
+--- Lleva la colisión `c` a (x, y) m (una puerta que se desliza): la forma
+-- cambia de sitio, la rejilla de búsqueda la sigue y los oyentes reciben
+-- 'movida' (el mundo físico mueve su cuerpo).
+function Colisiones:mover(c, x, y)
+    if not c or c.quitada then
+        return
+    end
+    local f = c.forma
+    if f.x == x and f.y == y then
+        return
+    end
+    local t = Colisiones.celda
+    local i0, j0 = math.floor((x - c.radio) / t), math.floor((y - c.radio) / t)
+    local i1, j1 = math.floor((x + c.radio) / t), math.floor((y + c.radio) / t)
+    if i0 ~= c.i0 or j0 ~= c.j0 or i1 ~= c.i1 or j1 ~= c.j1 then
+        for j = c.j0, c.j1 do
+            for i = c.i0, c.i1 do
+                local l = self.celdas[clave(i, j)]
+                if l then
+                    for k = #l, 1, -1 do
+                        if l[k] == c then
+                            table.remove(l, k)
+                        end
+                    end
+                end
+            end
+        end
+        c.i0, c.j0, c.i1, c.j1 = i0, j0, i1, j1
+        for j = j0, j1 do
+            for i = i0, i1 do
+                local k = clave(i, j)
+                local l = self.celdas[k]
+                if not l then
+                    l = {}
+                    self.celdas[k] = l
+                end
+                l[#l + 1] = c
+            end
+        end
+    end
+    f.x = x
+    f.y = y
+    for _, fn in ipairs(self.oyentes) do
+        fn('movida', c)
+    end
+end
+
+--- `fn(suceso, colision)` con suceso 'puesta', 'quitada' o 'movida'.
 function Colisiones:escuchar(fn)
     self.oyentes[#self.oyentes + 1] = fn
 end

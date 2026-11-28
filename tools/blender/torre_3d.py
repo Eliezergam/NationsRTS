@@ -1,142 +1,123 @@
-# La torre del asentamiento para la escena 3D del sitio (batalla/dream/
-# torre_sitio.lua): la misma que el mapa dibuja de lejos (hito_mapa.py, que
-# este script carga para construirla igual), con los materiales de la
-# biblioteca de la casa por nombre y exportada a glb.
+# La torre del asentamiento para la escena 3D (docs/torre-asentamiento.md):
+# la de tools/blender/torre_modelo.py, la misma que dibuja el mapa de lejos
+# (hito_mapa.py), exportada a glb con su contrato.
 #
+#     python3 tools/blender/texturas_torre.py        # una vez: las texturas
 #     blender -b --factory-startup --python tools/blender/torre_3d.py
 #
-# Deja assets/batalla/torre/torre.glb: un objeto por material (`base*` de
-# assets/base/materiales, y `torreCorona`, que el juego pinta del color del
-# país), en metros, con el pie del rascacielos en el origen. Ejes de Blender:
-# X al este, Y al norte, Z arriba (el glTF sale con Y arriba y Z al sur, como
-# la escena de 3Dream).
-#
-# Por dentro, de momento, solo el suelo del vestíbulo y el núcleo: la sala de
-# control irá en el paso siguiente.
+# Deja en assets/batalla/torre/:
+#   torre.glb        cerca (hasta unos 150 m): un objeto por material
+#                    (`<material>`, o `<material>_<zona>[_n]` si pasa de unos
+#                    60 000 vértices), las piezas sueltas del contrato
+#                    (puertaIzq/Der, pantalla*, giro*) con su origen.
+#   torre_lejos.glb  la silueta sin interior ni lo pequeño, la fachada en
+#                    textura (torreFachadaLejos).
+#   torre.lua        colisiones, puertas, luces, balizas, giros, entrada y
+#                    camaraEntrada, en metros (x este, y norte, z arriba).
+# Los materiales van sin imágenes: el juego los toma por nombre de
+# assets/base/materiales (base*, sala*) y de assets/batalla/torre/materiales
+# (torre*).
 
-import importlib.util
-import math
 import os
+import sys
 
-import bmesh
 import bpy
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import torre_modelo  # noqa: E402
+
 RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..'))
-DESTINO = os.path.join(RAIZ, 'assets', 'batalla', 'torre', 'torre.glb')
-REPETICION = 4.0  # m por repetición de las texturas de la biblioteca
+CARPETA = os.path.join(RAIZ, 'assets', 'batalla', 'torre')
 
 
-def cargarHito():
-    spec = importlib.util.spec_from_file_location('hito_mapa', os.path.join(AQUI, 'hito_mapa.py'))
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def liso(nombre, color, rugosidad=0.6, metal=0.0):
-    m = bpy.data.materials.new(nombre)
-    m.use_nodes = True
-    bsdf = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    bsdf.inputs['Base Color'].default_value = (*color, 1)
-    bsdf.inputs['Roughness'].default_value = rugosidad
-    bsdf.inputs['Metallic'].default_value = metal
-    return m
-
-
-def materiales():
-    """Los de hito_mapa.py con el nombre de la biblioteca de la casa."""
-    # Cristal propio (el de la biblioteca sale casi negro en la torre): azul
-    # grisáceo y liso, que refleja el cielo como en el render del mapa.
-    vidrio = liso('torreVidrio', (0.36, 0.46, 0.56), 0.12, 0.65)
-    acero = liso('baseAcero', (0.72, 0.74, 0.76), 0.32, 0.85)
-    hormigon = liso('baseHormigon', (0.78, 0.75, 0.7), 0.7)
-    return {
-        'vidrio': vidrio,
-        'aluminio': acero,
-        'piedra': hormigon,
-        'plaza': liso('baseLosa', (0.62, 0.61, 0.58), 0.8),
-        'corona': liso('torreCorona', (0.92, 0.92, 0.92), 0.35, 0.2),
-        'maquinas': acero,
-        'cesped': liso('baseCesped', (0.3, 0.52, 0.18), 0.9),
-        'puerta': vidrio,
-    }
-
-
-def interior(mats):
-    """Suelo del vestíbulo y núcleo (para que tras el vidrio no se vea vacío)."""
-    hito = cargarHito.modulo
-    hito.caja('vestibulo_suelo', 63, 63, 0.2, 0, 0, 2.0, mats['piedra'], chaflan=0)
-    hito.caja('vestibulo_techo', 63, 63, 0.3, 0, 0, 7.7, mats['piedra'], chaflan=0)
-    hito.caja('nucleo', 30, 30, 5.7, 0, 0, 2.2, mats['piedra'], chaflan=0.3)
-
-
-def cajaUv(o):
-    """UV de caja: cada cara toma los dos ejes de su plano, en repeticiones
-    de REPETICION m."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    capa = bm.loops.layers.uv.verify()
-    for cara in bm.faces:
-        n = cara.normal
-        ax = max(range(3), key=lambda i: abs(n[i]))
-        for bucle in cara.loops:
-            p = o.matrix_world @ bucle.vert.co
-            if ax == 0:
-                u, v = p.y, p.z
-            elif ax == 1:
-                u, v = p.x, p.z
-            else:
-                u, v = p.x, p.y
-            bucle[capa].uv = (u / REPETICION, v / REPETICION)
-    bm.to_mesh(o.data)
-    bm.free()
-
-
-def unirPorMaterial():
-    """Aplica modificadores y deja un objeto por material."""
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in list(bpy.data.objects):
-        if o.type != 'MESH':
-            continue
-        bpy.context.view_layer.objects.active = o
-        o.select_set(True)
-        bpy.ops.object.convert(target='MESH')
-        o.select_set(False)
-    grupos = {}
-    for o in bpy.data.objects:
-        if o.type == 'MESH' and o.data.materials:
-            grupos.setdefault(o.data.materials[0].name, []).append(o)
-    for nombre, lista in grupos.items():
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in lista:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = lista[0]
-        bpy.ops.object.join()
-        unido = bpy.context.object
-        unido.name = nombre
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        cajaUv(unido)
-
-
-def main():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    hito = cargarHito()
-    cargarHito.modulo = hito
-    mats = materiales()
-    hito.construir(mats)
-    # Fuera el suelo que recogía la sombra del render del mapa.
-    bpy.data.objects.remove(bpy.data.objects['suelo'], do_unlink=True)
-    interior(mats)
-    unirPorMaterial()
-    os.makedirs(os.path.dirname(DESTINO), exist_ok=True)
-    opciones = dict(filepath=DESTINO, export_format='GLB', use_selection=False, export_apply=True, export_cameras=False, export_lights=False)
+def exportar(ruta):
+    opciones = dict(filepath=ruta, export_format='GLB', use_selection=False, export_apply=True, export_cameras=False,
+                    export_lights=False, export_yup=True)
     try:
         bpy.ops.export_scene.gltf(export_image_format='NONE', **opciones)
     except TypeError:
         bpy.ops.export_scene.gltf(**opciones)
-    caras = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
-    print('TORRE exportada', DESTINO, len(bpy.data.objects), 'objetos', caras, 'caras')
+
+
+def triangulos():
+    total = 0
+    for o in bpy.data.objects:
+        if o.type == 'MESH':
+            o.data.calc_loop_triangles()
+            total += len(o.data.loop_triangles)
+    return total
+
+
+def lua(v):
+    if isinstance(v, str):
+        return "'%s'" % v
+    if isinstance(v, float):
+        texto = ('%.3f' % v).rstrip('0').rstrip('.')
+        return texto if texto not in ('-0', '') else '0'
+    return str(v)
+
+
+def tabla(valores):
+    return '{ ' + ', '.join(lua(v) for v in valores) + ' }'
+
+
+def escribirLua(datos, ruta):
+    lineas = [
+        '-- Hecho por tools/blender/torre_3d.py (modelo de tools/blender/torre_modelo.py): no editar.',
+        '-- Metros, con el pie del rascacielos en el origen: x al este, y al norte, z arriba.',
+        '-- colisiones: { cx, cy, cz, hx, hy, hz } (centro y medio lado). luces: { x, y, z, r, g, b,',
+        "-- alcance, tipo }. balizas: { x, y, z, r, g, b, ritmo } (destellos por segundo, 0 fija).",
+        '-- giros: velocidad en rad/s alrededor del eje (el origen del objeto).',
+        'return {',
+        '    entrada = %s,' % tabla(datos['entrada']),
+        '    camaraEntrada = %s,' % tabla(datos['camaraEntrada']),
+        '    puertas = {',
+    ]
+    for p in datos['puertas']:
+        lineas.append("        { nombre = '%s', eje = '%s', recorrido = %s }," % (p['nombre'], p['eje'], lua(float(p['recorrido']))))
+    lineas.append('    },')
+    lineas.append('    colisionesPuertas = {')
+    for nombre, c in datos['colisionesPuertas'].items():
+        lineas.append('        %s = %s,' % (nombre, tabla([float(v) for v in c])))
+    lineas.append('    },')
+    lineas.append('    giros = {')
+    for g in datos['giros']:
+        lineas.append("        { nombre = '%s', eje = '%s', velocidad = %s }," % (g['nombre'], g['eje'], lua(float(g['velocidad']))))
+    lineas.append('    },')
+    lineas.append('    luces = {')
+    for l in datos['luces']:
+        lineas.append('        %s,' % tabla([float(v) for v in l[:7]] + [l[7]]))
+    lineas.append('    },')
+    lineas.append('    balizas = {')
+    for b in datos['balizas']:
+        lineas.append('        %s,' % tabla([float(v) for v in b]))
+    lineas.append('    },')
+    lineas.append('    colisiones = {')
+    for c in datos['colisiones']:
+        lineas.append('        %s,' % tabla([float(v) for v in c]))
+    lineas.append('    },')
+    lineas.append('}')
+    with open(ruta, 'w') as f:
+        f.write('\n'.join(lineas) + '\n')
+
+
+def main():
+    os.makedirs(CARPETA, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    datos, objetos = torre_modelo.construir()
+    exportar(os.path.join(CARPETA, 'torre.glb'))
+    cerca = triangulos()
+    nombres = sorted(o.name for o in objetos)
+    mayor = max(len(o.data.vertices) for o in objetos if o.type == 'MESH')
+    escribirLua(datos, os.path.join(CARPETA, 'torre.lua'))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    torre_modelo.construirLejos()
+    exportar(os.path.join(CARPETA, 'torre_lejos.glb'))
+    lejos = triangulos()
+    print('TORRE cerca %d objetos, %d triángulos (el mayor %d vértices); lejos %d triángulos' % (len(nombres), cerca, mayor, lejos))
+    print('TORRE objetos:', ' '.join(nombres))
+    print('TORRE %d colisiones, %d luces, %d balizas, %d giros' % (len(datos['colisiones']), len(datos['luces']), len(datos['balizas']), len(datos['giros'])))
 
 
 main()

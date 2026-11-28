@@ -675,8 +675,16 @@ function EscenaDream.nueva(mundo, combate)
     Carga.mostrar('Levantando los edificios', 0.995, true)
     self.kitSitio = require('batalla.dream.kit_sitio').nuevo(dream, self.conversor, self.suelo.plano)
     -- La torre del asentamiento en su plaza (batalla/dream/torre_sitio.lua).
+    -- Sus colisiones y puertas van al mundo de la batalla (batalla/sitios/torre.lua).
     local defensor = combate and combate.defensor
-    self.torreSitio = require('batalla.dream.torre_sitio').nueva(dream, self.conversor, self.suelo.plano, defensor and defensor.color)
+    if self.suelo.plano and self.suelo.plano.torre then
+        self.torre = require('batalla.sitios.torre').nueva(self.suelo.plano, self.suelo:getColisiones())
+        if self.torre and os.getenv('TORRE_DEPURAR') then
+            self.suelo.fisicaRobots = self.suelo.fisicaRobots or require('batalla.robots.fisica').batalla(self.suelo)
+            self.torre:comprobar(self.suelo.fisicaRobots)
+        end
+    end
+    self.torreSitio = require('batalla.dream.torre_sitio').nueva(dream, self.conversor, self.suelo.plano, defensor and defensor.color, self.torre)
     self.dreamEdificio = self.conversor:desdeMalla(self.suelo.mallaEdificio, {
         nombre = 'edificio',
         rugosidad = 0.72,
@@ -1358,6 +1366,16 @@ function EscenaDream:actualizar(dt)
             self.fisicaJolt:informe()
         end
     end
+    -- Las puertas de la torre se abren con lo que se acerca: los robots y
+    -- la cámara (la libre, a pie o siguiendo a un robot).
+    if self.torre then
+        for _, r in ipairs(RobotsBatalla.getRobots()) do
+            self.torre:presencia(r.x, r.y, r.zJuego and r.zJuego / 10)
+        end
+        local ex, ey, ez = self.camara:puntosVista()
+        self.torre:presencia(ex / 10, -ey / 10, ez / 10)
+        self.torre:actualizar(dt)
+    end
     if EscenaDream.videoRobots then
         EscenaDream.videoRobots:camara(self, dt)
     end
@@ -1853,7 +1871,7 @@ function EscenaDream:dibujarEscena()
         self.kitSitio:dibujar(ojoX, ojoY, ojoZ, miraX, miraY, miraZ)
     end
     if self.torreSitio then
-        self.torreSitio:dibujar()
+        self.torreSitio:dibujar(ojoX, ojoY, ojoZ, self.precalentando)
     end
     if self.plataformaAvion then
         self.plataformaAvion:dibujar()

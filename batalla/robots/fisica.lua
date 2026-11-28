@@ -105,6 +105,8 @@ function Fisica.batalla(suelo)
     colisiones:escuchar(function(suceso, c)
         if suceso == 'puesta' then
             self:ponerColision(c)
+        elseif suceso == 'movida' then
+            self:moverColision(c)
         else
             self:quitarColision(c)
         end
@@ -252,6 +254,19 @@ function Fisica:ponerColision(c)
     self.colisionDe[id] = c
     self.cuerpoDe[c] = id
     return id
+end
+
+--- El cuerpo de la colisión `c` a donde está ahora su forma (una puerta
+-- que se desliza, batalla/sitios/torre.lua).
+function Fisica:moverColision(c)
+    local id = self.cuerpoDe[c]
+    if not id then
+        return
+    end
+    local f = c.forma
+    local p = ffi.new('JPC_RVec3')
+    p.x, p.y, p.z = self:aJolt(f.x, f.y, (f.z0 + f.z1) / 2)
+    J.JPC_BodyInterface_SetPosition(self.cuerpos, id, p, J.JPC_ACTIVATION_DONT_ACTIVATE)
 end
 
 function Fisica:quitarColision(c)

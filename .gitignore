@@ -8,3 +8,4 @@ dist/
 *.blend1
 # Lo genera tools/blender/almacen_interior.py (se rehace con el script)
 tools/blender/almacen_interior.blend
+__pycache__/
