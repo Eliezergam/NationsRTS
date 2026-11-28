@@ -526,8 +526,9 @@ end
 -- la pista con su explanada y la plataforma de los aviones al norte. Lo
 -- demás del recinto lleva árboles como el campo (el dueño, 27-nov).
 function Plano:estorbaArbol(x, y)
-    -- El asentamiento es pasto y tierra por dentro (el dueño, 28-nov): ahí
-    -- se levantará lo que se construya.
+    -- Sin árboles dentro del recinto, para que lo que se construya no caiga
+    -- encima de uno (decisión mía al quitar las calles, no del dueño: él
+    -- pidió quitar las calles y dejar pasto y tierra, 28-nov).
     if self.torre and self:dentro(x, y, 60) then
         return true
     end
