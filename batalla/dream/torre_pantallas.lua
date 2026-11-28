@@ -1,0 +1,287 @@
+-- Las pantallas de la sala de control de la torre del asentamiento
+-- (docs/torre-asentamiento.md): el muro de `pantallaMuro1..10` y los monitores
+-- de los puestos `pantallaPC1..8`, con imagen viva emisiva como las de la sala
+-- del almacén (almacen/sala.lua). Cada pantalla del modelo tiene la UV entera
+-- (0..1), así que cada una lleva su propio lienzo.
+--
+-- Lo que enseñan sale de la visita: el nombre y el color de la nación dueña,
+-- el nombre del sitio, la hora del día y el estado de la propia torre (luces,
+-- puertas). El mapa del muro es el de la capital del almacén.
+
+local TorrePantallas = {}
+TorrePantallas.__index = TorrePantallas
+
+local MAPA = 'assets/almacen/mapa_capital.png'
+local LETRA_TITULO = 'assets/fuentes/BarlowCondensed-SemiBold.ttf'
+local LETRA_DATO = 'assets/fuentes/JetBrainsMono-SemiBold.ttf'
+
+-- Tamaño de los lienzos (px): el muro grande 2,2 x 1,25 m, los laterales
+-- 1,6 x 1,25 m y los monitores de 27" a 16:9.
+TorrePantallas.ladoMuro = { 704, 400 }
+TorrePantallas.ladoLateral = { 512, 400 }
+TorrePantallas.ladoMonitor = { 512, 288 }
+-- Cada cuánto se repintan (s) y desde qué distancia (m) dejan de hacerlo.
+TorrePantallas.refresco = 0.25
+TorrePantallas.distanciaMaxima = 120
+-- Brillo (factor de emisión del motor), como el almacén.
+TorrePantallas.brilloMuro = 1.6
+TorrePantallas.brilloMonitores = 1.8
+
+local VERDE = { 0.35, 0.95, 0.55 }
+local AMBAR = { 0.95, 0.75, 0.25 }
+local CIAN = { 0.35, 0.85, 1.0 }
+local TENUE = { 0.55, 0.65, 0.7 }
+
+--- Material emisivo con `lienzo` para todas las mallas de las piezas dadas.
+local function materialPantalla(dream, nombre, lienzo, brillo)
+    local material = dream:newMaterial(nombre)
+    material:setColor(0.01, 0.01, 0.012, 1)
+    material:setRoughness(0.25)
+    material:setMetallic(0)
+    material:setEmissionTexture(lienzo)
+    material:setEmissionFactor(brillo, brillo, brillo)
+    return material
+end
+
+local function fondo(w, h)
+    local g = love.graphics
+    g.clear(0.03, 0.045, 0.055, 1)
+    g.setColor(0.06, 0.09, 0.1, 1)
+    for x = 0, w, 32 do
+        g.line(x, 0, x, h)
+    end
+    for y = 0, h, 32 do
+        g.line(0, y, w, y)
+    end
+end
+
+local function marco(w, h, titulo, letra, color)
+    local g = love.graphics
+    g.setColor(color[1], color[2], color[3], 0.9)
+    g.rectangle('fill', 0, 0, w, 34)
+    g.setColor(0.02, 0.03, 0.035, 1)
+    g.setFont(letra)
+    g.print(titulo, 12, 3)
+end
+
+--- `dream`: el motor; `piezas`: las del nivel de cerca de la torre
+-- (TorreSitio:cargarNivel); `datos`: { nacion, color, sitio }.
+function TorrePantallas.nueva(dream, piezas, datos)
+    local self = setmetatable({}, TorrePantallas)
+    self.datos = datos or {}
+    self.pantallas = {}
+    self.reloj = 0
+    self.espera = 0
+    local g = love.graphics
+    self.letras = {
+        titulo = g.newFont(LETRA_TITULO, 26),
+        grande = g.newFont(LETRA_TITULO, 64),
+        dato = g.newFont(LETRA_DATO, 17),
+        chico = g.newFont(LETRA_DATO, 13),
+    }
+    if love.filesystem.getInfo(MAPA, 'file') then
+        self.mapa = g.newImage(MAPA, { mipmaps = true })
+    end
+    local porNombre = {}
+    for _, p in ipairs(piezas) do
+        local nombre = p.objeto
+        local tipo, k = nombre:match('^pantalla(Muro)(%d+)$')
+        if not tipo then
+            tipo, k = nombre:match('^pantalla(PC)(%d+)$')
+        end
+        if tipo then
+            local clave = tipo .. k
+            local pantalla = porNombre[clave]
+            if not pantalla then
+                k = tonumber(k)
+                local lado
+                if tipo == 'PC' then
+                    lado = TorrePantallas.ladoMonitor
+                elseif k <= 6 then
+                    lado = TorrePantallas.ladoMuro
+                else
+                    lado = TorrePantallas.ladoLateral
+                end
+                local lienzo = g.newCanvas(lado[1], lado[2], { mipmaps = 'auto' })
+                local brillo = tipo == 'PC' and TorrePantallas.brilloMonitores or TorrePantallas.brilloMuro
+                pantalla = {
+                    tipo = tipo,
+                    k = k,
+                    lienzo = lienzo,
+                    material = materialPantalla(dream, 'torrePantalla' .. clave .. 'Viva', lienzo, brillo),
+                }
+                porNombre[clave] = pantalla
+                self.pantallas[#self.pantallas + 1] = pantalla
+            end
+            p.malla:setMaterial(pantalla.material)
+        end
+    end
+    table.sort(self.pantallas, function(a, b)
+        if a.tipo ~= b.tipo then
+            return a.tipo < b.tipo
+        end
+        return a.k < b.k
+    end)
+    self:pintar()
+    return self
+end
+
+--- Repinta si toca (`dt` s) y la cámara está a menos de `distancia` m.
+function TorrePantallas:actualizar(dt, distancia, estadoTorre)
+    self.reloj = self.reloj + dt
+    self.espera = self.espera - dt
+    self.estadoTorre = estadoTorre
+    if self.espera > 0 or (distancia and distancia > TorrePantallas.distanciaMaxima) then
+        return
+    end
+    self.espera = TorrePantallas.refresco
+    self:pintar()
+end
+
+function TorrePantallas:pintar()
+    local g = love.graphics
+    g.push('all')
+    g.setShader()
+    g.setBlendMode('alpha')
+    for _, p in ipairs(self.pantallas) do
+        g.setCanvas(p.lienzo)
+        g.origin()
+        local w, h = p.lienzo:getDimensions()
+        fondo(w, h)
+        if p.tipo == 'PC' then
+            self:pintarMonitor(p.k, w, h)
+        else
+            self:pintarMuro(p.k, w, h)
+        end
+    end
+    g.pop()
+end
+
+--- Hora del día del reloj del juego como texto (hh:mm).
+local function horaTexto(fraccion)
+    if not fraccion then
+        return os.date('%H:%M')
+    end
+    local minutos = math.floor(fraccion * 24 * 60) % (24 * 60)
+    return string.format('%02d:%02d', math.floor(minutos / 60), minutos % 60)
+end
+
+function TorrePantallas:pintarMuro(k, w, h)
+    local g = love.graphics
+    local L = self.letras
+    local d = self.datos
+    local color = d.color or CIAN
+    local t = self.reloj
+    if k == 1 or k == 2 or k == 4 or k == 5 then
+        -- El mapa en cuatro trozos (el bloque de 2 x 2 de la izquierda y el centro).
+        if self.mapa then
+            local iw, ih = self.mapa:getDimensions()
+            local col = (k == 1 or k == 4) and 0 or 1
+            local fila = k <= 3 and 0 or 1
+            local s = math.max(w * 2 / iw, h * 2 / ih)
+            g.setColor(1, 1, 1, 1)
+            g.draw(self.mapa, -col * w + (w * 2 - iw * s) / 2, -fila * h + (h * 2 - ih * s) / 2, 0, s, s)
+        end
+        -- Barrido de radar encima.
+        g.setColor(color[1], color[2], color[3], 0.35)
+        local cx, cy = (k == 1 or k == 4) and w or 0, k <= 3 and h or 0
+        local a = t * 0.6
+        g.setLineWidth(3)
+        g.line(cx, cy, cx + math.cos(a) * w * 2, cy + math.sin(a) * w * 2)
+        g.setLineWidth(1)
+        if k == 1 then
+            marco(w, h, 'MAPA · ' .. (d.sitio or 'ASENTAMIENTO'):upper(), L.titulo, color)
+        end
+    elseif k == 3 then
+        marco(w, h, 'NACIÓN', L.titulo, color)
+        g.setColor(color[1], color[2], color[3], 1)
+        g.setFont(L.grande)
+        g.printf((d.nacion or '?'):upper(), 20, 70, w - 40, 'left')
+        g.setColor(TENUE)
+        g.setFont(L.dato)
+        g.print('Torre de control del asentamiento', 22, 160)
+        g.print('Hora local  ' .. horaTexto(d.hora and d.hora()), 22, 190)
+        g.setColor(VERDE)
+        g.print('ENLACE CON LA CAPITAL  ACTIVO', 22, 230)
+    elseif k == 6 then
+        marco(w, h, 'TORRE', L.titulo, CIAN)
+        local e = self.estadoTorre or {}
+        g.setFont(L.dato)
+        local filas = {
+            { 'Luces encendidas', tostring(e.luces or 0) },
+            { 'Balizas de la antena', tostring(e.balizas or 0) },
+            { 'Puertas', e.abierta and 'ABIERTAS' or 'CERRADAS' },
+            { 'Climatización', 'EN MARCHA' },
+            { 'Servidores', '20 / 20' },
+        }
+        for i, f in ipairs(filas) do
+            local y = 50 + (i - 1) * 46
+            g.setColor(TENUE)
+            g.print(f[1], 22, y)
+            g.setColor(i == 3 and AMBAR or VERDE)
+            g.printf(f[2], 0, y, w - 22, 'right')
+        end
+    else
+        -- Laterales (7..10): carga de los servidores y red en curvas.
+        marco(w, h, k <= 8 and 'CARGA DE SERVIDORES' or 'RED', L.titulo, CIAN)
+        local base = k * 1.7
+        g.setColor(CIAN[1], CIAN[2], CIAN[3], 0.9)
+        g.setLineWidth(2)
+        local puntos = {}
+        for i = 0, 40 do
+            local x = 14 + i / 40 * (w - 28)
+            local v = 0.5 + 0.25 * math.sin(base + t * 0.8 + i * 0.35) + 0.15 * math.sin(base * 2 + t * 1.9 + i * 0.9)
+            puntos[#puntos + 1] = x
+            puntos[#puntos + 1] = h - 24 - v * (h - 90)
+        end
+        g.line(puntos)
+        g.setLineWidth(1)
+        g.setColor(TENUE)
+        g.setFont(L.chico)
+        for i = 0, 3 do
+            local y = 50 + i * (h - 80) / 3
+            g.line(14, y, w - 14, y)
+        end
+    end
+end
+
+-- Lo que enseña cada puesto: una consola con su registro.
+local REGISTRO = {
+    'enlace capital ............ ok',
+    'balizas antena ............ ok',
+    'climatizacion sala ........ 21.4 C',
+    'servidores en linea ....... 20',
+    'cola de obras ............. vacia',
+    'recinto ................... libre',
+    'radar ..................... girando',
+    'puertas principales ....... auto',
+}
+
+function TorrePantallas:pintarMonitor(k, w, h)
+    local g = love.graphics
+    local L = self.letras
+    local d = self.datos
+    local color = d.color or CIAN
+    g.setColor(0.08, 0.1, 0.12, 1)
+    g.rectangle('fill', 0, 0, w, 26)
+    g.setColor(color[1], color[2], color[3], 1)
+    g.rectangle('fill', 0, 0, 8, 26)
+    g.setFont(L.chico)
+    g.setColor(0.85, 0.9, 0.9)
+    g.print(string.format('PUESTO %d · %s', k, (d.nacion or '?'):upper()), 16, 5)
+    g.printf(horaTexto(d.hora and d.hora()), 0, 5, w - 10, 'right')
+    local lineas = math.floor((h - 40) / 18)
+    local paso = math.floor(self.reloj * 1.5) + k * 3
+    for i = 0, lineas - 1 do
+        local texto = REGISTRO[((paso + i) % #REGISTRO) + 1]
+        g.setColor(i == lineas - 1 and VERDE or TENUE)
+        g.print('> ' .. texto, 12, 34 + i * 18)
+    end
+    -- Cursor que parpadea.
+    if math.floor(self.reloj * 2) % 2 == 0 then
+        g.setColor(VERDE)
+        g.rectangle('fill', 12, 34 + lineas * 18, 9, 14)
+    end
+end
+
+return TorrePantallas

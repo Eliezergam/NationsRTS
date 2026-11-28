@@ -292,11 +292,13 @@ def rejillaLejos():
     ao = np.ones((al, an))
     n = np.zeros((al, an, 3))
     n[..., 2] = 1
-    # Visión: vidrio oscuro que refleja (en el juego, opaco de lejos).
-    vidrio = np.array([0.035, 0.05, 0.065])
+    # Visión: lo que se ve de cerca (TorreSitio.vidrioFachada, gris verdoso al
+    # 38 % sobre el interior iluminado) mezclado en un color opaco; con el
+    # vidrio casi negro de antes la torre salía negra de lejos (28-nov).
+    vidrio = np.array([0.2, 0.25, 0.27])
     albedo[:] = vidrio
-    met[:] = 0.6
-    rug[:] = 0.08
+    met[:] = 0.25
+    rug[:] = 0.06
     medio = M.FORJADO_ALTO / 2
     antepecho = (z < medio + M.ANTEPECHO_ALTO) | (z > M.ALTO_PISO - medio)
     albedo[antepecho] = oscAlb[antepecho]

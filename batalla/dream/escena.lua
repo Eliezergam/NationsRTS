@@ -693,6 +693,21 @@ function EscenaDream.nueva(mundo, combate)
         end
     end
     self.torreSitio = require('batalla.dream.torre_sitio').nueva(dream, self.conversor, self.suelo.plano, defensor and defensor.color, self.torre)
+    if self.torreSitio then
+        local escena = self
+        self.torreSitio:ponerPantallas({
+            nacion = defensor and defensor.nombre,
+            color = defensor and defensor.color,
+            sitio = combate and combate.sitio and combate.sitio.nombre,
+            -- Fracción del día del reloj (0 al amanecer, las 6:00).
+            hora = function()
+                local sim = escena.mundo and escena.mundo.sim
+                local ahora = sim and sim:ahora() or 0
+                local f = EscenaDream.fraccionFija or (ahora - math.floor(ahora))
+                return (f + 0.25) % 1
+            end,
+        })
+    end
     self.dreamEdificio = self.conversor:desdeMalla(self.suelo.mallaEdificio, {
         nombre = 'edificio',
         rugosidad = 0.72,

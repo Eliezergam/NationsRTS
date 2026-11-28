@@ -478,6 +478,22 @@ function TorreSitio:dibujar(ex, ey, ez, forzar)
     end
     self:anadirLuces(ox, oy, oz, distancia, forzar)
     self:dibujarBalizas(ox, oy, oz)
+    if self.pantallas and e.nivel == 1 then
+        local dt = self.ultimo and (ahora - self.ultimo) or 0
+        self.pantallas:actualizar(dt, distancia, {
+            luces = self.lucesActivas or #self.luces,
+            balizas = #self.balizas,
+            abierta = self.mundo and self.mundo.abierta and self.mundo:abierta(),
+        })
+    end
+    self.ultimo = ahora
+end
+
+--- Imagen viva en las pantallas de la sala de control
+-- (batalla/dream/torre_pantallas.lua). `datos`: { nacion, color, sitio, hora }.
+function TorreSitio:ponerPantallas(datos)
+    self.pantallas = require('batalla.dream.torre_pantallas').nueva(dream, self.niveles[1].piezas, datos)
+    print(string.format('TORRE %d pantallas vivas', #self.pantallas.pantallas))
 end
 
 --- Nivel de detalle que se está dibujando (1 cerca, 2 lejos).
