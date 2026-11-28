@@ -256,7 +256,7 @@ function Plano.generar(suelo, sitio)
     end
     local self = Plano.nuevo(suelo, sitio)
     if sitio.tipo == 'ciudad' then
-        self:ciudad(sitio.capital and Plano.ciudades.capital or Plano.ciudades.ciudad)
+        self:asentamiento(sitio.capital and Plano.ciudades.capital or Plano.ciudades.ciudad)
     elseif sitio.tipo == 'mina' then
         self:mina(Plano.minas[sitio.deposito or 'oro'] or Plano.minas.oro)
     else
@@ -907,6 +907,54 @@ function Plano:fachadas(medioCiudad, t)
             end
         end
     end
+end
+
+-- Asentamiento -----------------------------------------------------------------------------------
+
+-- Módulos de muro que abre cada portón (en el centro de su lado).
+Plano.anchoPorton = 4
+
+--- La ciudad como asentamiento (el dueño, 28-nov: «no hay personas»): un
+-- recinto de pasto y tierra, sin calles ni edificios, con la plaza de la
+-- torre en el centro, un camino de tierra del centro a cada portón y el
+-- aeródromo al norte. Lo que se construya desde la sala de control de la
+-- torre irá apareciendo dentro.
+function Plano:asentamiento(t)
+    local medio = t.medio
+    -- Plaza de la torre: llana y sin nada (el rascacielos, mundo/ciudades.lua).
+    local P = Plano.plazaTorre
+    local zPlaza = self.suelo:altura(self.ox, self.oy)
+    self.suelo:explanarCaja(self.ox, self.oy, P, P, 0, zPlaza, Plano.taludMinimo)
+    self:huella(self.ox - P, self.oy - P, self.ox + P, self.oy + P)
+    self.torre = { self.ox, self.oy, zPlaza }
+    -- Caminos de tierra a los portones del sur, el este y el oeste (el del
+    -- norte da al aeródromo).
+    self:calle(0, 0, 0, medio)
+    self:calle(0, 0, medio, 0)
+    self:calle(0, 0, -medio, 0)
+    -- Un portón en el centro de cada lado (módulos de muro abiertos).
+    local portones = {}
+    local h = Plano.anchoPorton / 2
+    for _, lado in ipairs({ 's', 'e', 'o' }) do
+        portones[lado] = {}
+        for m = medio - h, medio + h - 1 do
+            portones[lado][m] = true
+        end
+    end
+    -- El muro, como el de la ciudad: con el aeródromo se alarga al norte y,
+    -- si hace falta, a los lados; los portones se corren con su lado.
+    local A = Plano.aerodromo
+    local W = math.max(medio, A.medioMuro)
+    local corridos = {}
+    for lado, lista in pairs(portones) do
+        local corre = (lado == 's') and (W - medio) or (lado == 'o' and A.fondo or 0)
+        corridos[lado] = {}
+        for m in pairs(lista) do
+            corridos[lado][m + corre] = true
+        end
+    end
+    self:ponerPista(medio)
+    self:recintoMuro(-W, -medio - A.fondo, W, medio, corridos)
 end
 
 function Plano:ciudad(t)
