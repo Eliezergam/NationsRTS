@@ -571,11 +571,11 @@ Maquetas.humoCiudad = 0.6
 
 --- Dibuja la maqueta `m` del sitio en (x, y) del mapa (en la vista), con el
 -- humo de sus chimeneas (`fuerza` de 0 a 1; sin ella, la de la ciudad).
-function Maquetas.dibujar(m, x, y, fuerza)
+function Maquetas.dibujar(m, x, y, fuerza, alfa)
     local g = love.graphics
     local vx, vy = Iso.vista(x, y, 0)
     local meta = m.meta
-    local a = Maquetas.alfa
+    local a = alfa or Maquetas.alfa
     g.setBlendMode('alpha', 'premultiplied')
     g.setColor(a, a, a, a)
     g.draw(m.imagen, vx + meta.vx0, vy + meta.vy0, 0, 1 / meta.escala)

@@ -763,7 +763,8 @@ function Mundo:dibujarObjetosCerca(lista, fundido)
         ciudad.color = nacion and nacion.color or { 0.8, 0.8, 0.8 }
         ciudad.esCapital = nacion and nacion.capital == ciudad.region
         self.ciudades:construir(ciudad)
-        if not maquetas:de(Ciudades.sitioMaqueta(ciudad)) then
+        -- La losa de la torre de antes, solo si no hay ni maqueta ni hito.
+        if not maquetas:de(Ciudades.sitioMaqueta(ciudad)) and not Ciudades.imagenHito() then
             g.setColor(1, 1, 1, 1)
             g.draw(ciudad.suelo)
         end
@@ -908,7 +909,8 @@ function Mundo:dibujarIconos(media, lejos)
         local datos = self.sim:ciudad(ciudad.region)
         local nacion = datos and self.sim:nacion(datos.nacion)
         if nacion then
-            local sx, sy = pantalla(ciudad.x, ciudad.y, ciudad.altura)
+            -- Sobre la aguja del hito, que si no la tapa (Ciudades.hito).
+            local sx, sy = pantalla(ciudad.x, ciudad.y, ciudad.altura + Ciudades.altoHito())
             iconoRedondo(sx, sy, Tema.px(24), nacion.color, 'escudo', alfa, nacion.capital == datos.id)
         end
     end
@@ -1167,7 +1169,7 @@ function Mundo:dibujarNombres()
         -- `sinNombre`: la ciudad del menú radial abierto (su nombre va en la placa del menú).
         if nacion and datos.id ~= self.sinNombre then
             local capital = nacion.capital == datos.id
-            local vx, vy = Iso.vista(ciudad.x, ciudad.y, ciudad.altura + 350 * cerca)
+            local vx, vy = Iso.vista(ciudad.x, ciudad.y, ciudad.altura + math.max(350 * cerca, Ciudades.altoHito()))
             vy = vy - (1 - cerca) * Tema.px(44) / zoom
             local nombre = ciudad.nombre
             -- La estrella se dibuja: la fuente no tiene el carácter ★.

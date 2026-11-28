@@ -521,6 +521,69 @@ end
 
 --- El sitio de la ciudad para su maqueta (mundo/maquetas.lua): el mismo que
 -- se genera al entrar (todas las ciudades del mapa son capitales).
+-- El hito de la ciudad en el mapa de lejos: el rascacielos modelado en
+-- Blender (tools/blender/hito_mapa.py) visto con el ángulo del mapa, con su
+-- sombra; la corona se tiñe con el color del país. A escala real mide unos
+-- 167 m y no se leería: se agranda `agrandar` veces, como la torre de antes.
+Ciudades.hito = {
+    agrandar = 6,
+    carpeta = 'assets/mapa/hito/',
+}
+
+--- La imagen del hito ({ imagen, corona, indice }), o nil si no está.
+function Ciudades.imagenHito()
+    local h = Ciudades.hito
+    if h.cargado == nil then
+        local ok, indice = pcall(love.filesystem.load, h.carpeta .. 'indice.lua')
+        if ok and indice then
+            h.cargado = {
+                indice = indice(),
+                imagen = love.graphics.newImage(h.carpeta .. 'hito.png', { mipmaps = true }),
+                corona = love.graphics.newImage(h.carpeta .. 'corona.png', { mipmaps = true }),
+            }
+            h.cargado.imagen:setMipmapFilter('linear')
+            h.cargado.corona:setMipmapFilter('linear')
+        else
+            h.cargado = false
+        end
+    end
+    return h.cargado or nil
+end
+
+--- Opacidad del hito según `cerca` (el fundido de la maqueta, 0 a 1): entero
+-- hasta la mitad, luego se va.
+function Ciudades.alfaHito(cerca)
+    return math.max(0, math.min(1, 2 - 2 * cerca))
+end
+
+--- Lo alto del hito con su aguja (unidades del mapa) por lo que se ve de él
+-- ahora, o 0 si no está: los letreros de la ciudad van encima.
+function Ciudades.altoHito()
+    local h = Ciudades.imagenHito()
+    if not h then
+        return 0
+    end
+    local cerca = require('mundo.maquetas').alfa
+    return h.indice.altoMetros * Ciudades.hito.agrandar * Ciudades.alfaHito(cerca)
+end
+
+--- Dibuja el hito con el pie en (x, y, z) del mapa, la corona del `color` del
+-- país y `alfa` de opacidad (el fundido con la maqueta de cerca).
+function Ciudades.dibujarHito(x, y, z, color, alfa)
+    local h = Ciudades.imagenHito()
+    local g = love.graphics
+    local i = h.indice
+    -- Un m del modelo son sqrt(2) unidades de la vista por cada unidad de
+    -- la cámara de Blender (que ve el suelo en diagonal).
+    local escala = Ciudades.hito.agrandar * math.sqrt(2) / i.pxPorUnidad
+    local vx, vy = Iso.vista(x, y, z)
+    g.setColor(1, 1, 1, alfa)
+    g.draw(h.imagen, vx, vy, 0, escala, escala, i.anclaX, i.anclaY)
+    g.setColor(color[1], color[2], color[3], alfa)
+    g.draw(h.corona, vx, vy, 0, escala, escala, i.anclaX, i.anclaY)
+    g.setColor(1, 1, 1, 1)
+end
+
 function Ciudades.sitioMaqueta(ciudad)
     local s = ciudad.sitioMaqueta
     if not s then
@@ -539,17 +602,32 @@ function Ciudades:piezas(ciudad, lista)
     local datos = ciudad.datos or {}
     local x, y = ciudad.x, ciudad.y
     local borde
-    -- La maqueta del sitio 3D (mundo/maquetas.lua), cuando está hecha; mientras,
-    -- la torre de antes.
-    local maqueta = self.maquetas and self.maquetas:de(Ciudades.sitioMaqueta(ciudad))
-    if maqueta then
+    -- Zoom semántico (mundo/maquetas.lua): de cerca, la maqueta del sitio 3D;
+    -- de lejos, su hito (el rascacielos del kit con sus bloques), fundidos
+    -- entre sí. Mientras se hornean, solo la bandera.
+    if self.maquetas then
+        local Maquetas = require('mundo.maquetas')
+        local maqueta = self.maquetas:de(Ciudades.sitioMaqueta(ciudad))
+        local hito = Ciudades.imagenHito()
+        local cerca = maqueta and Maquetas.alfa or 0
         lista[#lista + 1] = {
             profundidad = Iso.profundidad(x, y),
             dibujar = function()
-                require('mundo.maquetas').dibujar(maqueta, x, y)
-                Ciudades.dibujarBandera(x, y, z, color)
+                -- Sin doble exposición: primero aparece la ciudad debajo del
+                -- hito opaco y luego el hito se desvanece.
+                if maqueta and cerca > 0 then
+                    Maquetas.dibujar(maqueta, x, y, nil, math.min(1, cerca * 2))
+                    Ciudades.dibujarBandera(x, y, z, color)
+                end
+                local alfaHito = Ciudades.alfaHito(cerca)
+                if hito and alfaHito > 0 then
+                    Ciudades.dibujarHito(x, y, z, color, alfaHito)
+                end
             end,
         }
+        if not maqueta then
+            return
+        end
         -- Sus aviones, aparcados en las plazas de la plataforma, al norte de
         -- la pista (batalla/dream/plataforma_avion.lua).
         local pista = maqueta.meta.pista
