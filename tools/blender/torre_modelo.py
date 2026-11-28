@@ -228,7 +228,30 @@ def _pegar(material, fuente, matriz):
     return nuevos
 
 
+# Detalle por tamaño (el modelo de cerca pesaba 1 000 000 de triángulos): un
+# lado de cilindro no se ve cuando su flecha es menor de PRECISION m (desde
+# 1 m, 5 mm son medio píxel), y un bisel de menos de 6 mm en una caja pequeña
+# no se distingue de una arista.
+PRECISION = 0.005
+
+
+def ladosPara(radio, maximo, minimo=8):
+    """Lados que hacen falta en un círculo de `radio` m para que la flecha
+    quede bajo PRECISION (pares, entre `minimo` y `maximo`)."""
+    if radio <= PRECISION:
+        return min(maximo, minimo)
+    n = math.ceil(math.pi / math.acos(max(-1.0, 1 - PRECISION / radio)))
+    n += n % 2
+    return int(max(min(minimo, maximo), min(maximo, n)))
+
+
 def _plantillaCaja(tam, bisel, segmentos):
+    if bisel > 0:
+        menor = min(tam)
+        if bisel < 0.006 or menor < 0.02:
+            bisel = 0.0
+        elif bisel < 0.012 or menor < 0.08:
+            segmentos = 1
     clave = ('caja', round(tam[0], 4), round(tam[1], 4), round(tam[2], 4), round(bisel, 4), segmentos)
     bm = E.plantillas.get(clave)
     if bm is None:
@@ -263,6 +286,7 @@ def cilindro(material, base, radio, alto, eje=(0, 0, 1), lados=32, radioArriba=N
     e = Vector(eje).normalized()
     m = Matrix.Translation(Vector(base) + e * (alto / 2)) @ _giroEje(e) @ Matrix.Rotation(giroZ, 4, 'Z')
     r2 = radio if radioArriba is None else radioArriba
+    lados = ladosPara(max(radio, r2), lados)
     res = bmesh.ops.create_cone(l.bm, cap_ends=True, cap_tris=False, segments=lados, radius1=radio, radius2=r2, depth=alto, matrix=m)
     for v in res['verts']:
         for f in v.link_faces:
@@ -282,9 +306,8 @@ def perno(material, centro, eje=(0, 0, 1), diametro=0.024, largo=0.016):
     """Tuerca hexagonal con su arandela y la punta del espárrago."""
     e = Vector(eje).normalized()
     c = Vector(centro)
-    cilindro(material, c, diametro * 1.05, 0.003, eje=e, lados=16)
-    cilindro(material, c + e * 0.003, diametro * 0.866, largo * 0.8, eje=e, lados=6)
-    cilindro(material, c + e * (0.003 + largo * 0.8), diametro * 0.32, largo * 0.5, eje=e, lados=8)
+    cilindro(material, c, diametro * 0.866, 0.003 + largo * 0.8, eje=e, lados=6)
+    cilindro(material, c + e * (0.003 + largo * 0.8), diametro * 0.32, largo * 0.5, eje=e, lados=6)
 
 
 def solido(material, anillos, cerrar=True, cerrado=True):
@@ -344,6 +367,7 @@ def catmull(puntos, pasos):
 
 def tubo(material, puntos, radio, lados=10, pasos=6, suave=True):
     """Cable o barandilla redonda por `puntos` (curva suave si `suave`)."""
+    lados = ladosPara(radio, lados, 5)
     curva = catmull(puntos, pasos) if suave else [Vector(x) for x in puntos]
     anillos = []
     normal = None
@@ -359,6 +383,8 @@ def tubo(material, puntos, radio, lados=10, pasos=6, suave=True):
 
 def toro(material, centro, radioMayor, radioMenor, eje=(0, 0, 1), arco=2 * math.pi, inicio=0.0, segmentos=48, lados=10):
     """Aro (o arco de aro) en el plano normal a `eje`."""
+    segmentos = min(segmentos, max(2, math.ceil(ladosPara(radioMayor + radioMenor, 1000, 8) * min(arco, 2 * math.pi) / (2 * math.pi))))
+    lados = ladosPara(radioMenor, lados, 5)
     giro = _giroEje(eje)
     c = Vector(centro)
     completo = arco >= 2 * math.pi - 1e-6
@@ -399,6 +425,7 @@ def revolucion(material, perfil, centro, eje=(0, 0, 1), lados=32):
     (los puntos con r = 0 cierran en el eje)."""
     giro = _giroEje(eje)
     c = Vector(centro)
+    lados = ladosPara(max(r for r, _ in perfil), lados)
     anillos = []
     for r, z in perfil:
         r = max(r, 1e-4)
@@ -464,6 +491,8 @@ def anilloCuadrado(material, medioFuera, medioDentro, z0, z1, chaflan=0.0, segme
     """Marco cuadrado (banda de forjado, albardilla): por fuera con las
     esquinas redondeadas `chaflan`, por dentro con la mitad."""
     dentro = chaflan * 0.5 if chaflan > 0 else 0.0
+    if chaflan < 0.06:
+        segmentos = 1
     placaHueco(material, contornoCuadrado(medioFuera, chaflan, segmentos, centro), contornoCuadrado(medioDentro, dentro, segmentos, centro), z0, z1)
 
 
@@ -1151,6 +1180,15 @@ def fuste():
                 terrazaRetranqueo(d, dSig, z1 + 0.1)
 
 
+def caraEstor(s, d, t, w, z, ancho, alto):
+    """Estor visto desde fuera: una sola cara (detrás del vidrio no se ve su
+    grosor ni su reverso), con la tela repetida cada 0,8 m."""
+    a = ancho / 2
+    h = alto / 2
+    esquinas = (puntoCara(s, d, t + a, w, z - h), puntoCara(s, d, t - a, w, z - h), puntoCara(s, d, t - a, w, z + h), puntoCara(s, d, t + a, w, z + h))
+    quad('torreEstor', esquinas, ((0, 0), (ancho / 0.8, 0), (ancho / 0.8, alto / 0.8), (0, alto / 0.8)))
+
+
 def interiorFuste(d, pisos, ts, w, azar):
     """Detrás del vidrio de cada piso: forjado, techo con luminarias y
     estores a distintas alturas (como en una torre de oficinas ocupada)."""
@@ -1173,10 +1211,9 @@ def interiorFuste(d, pisos, ts, w, azar):
                 if r > 0.85:
                     largo = visArriba - 0.08 - visAbajo - 0.02
                 zc = visArriba - 0.08 - largo / 2
-                cajaCara('torreEstor', s, d, tc, -0.16, zc, w - 0.06, 0.006, largo, centro=(0, 0))
-                cajaCara('salaAluminio', s, d, tc, -0.16, visArriba - 0.08 - largo - 0.012, w - 0.05, 0.02, 0.025, centro=(0, 0))
+                caraEstor(s, d, tc, -0.16, zc, w - 0.06, largo)
             # Luminarias lineales a 2,4 m del vidrio.
-            for k in range(1, len(ts) - 1, 2):
+            for k in range(1, len(ts) - 1, 4):
                 cajaCara('torreLuminaria', s, d, ts[k], -2.4, zt - 0.01, 1.2, 0.18, 0.02, centro=(0, 0))
 
 
@@ -1340,13 +1377,13 @@ def bandejaCables(p0, p1, ancho=0.4, alto=0.08, soporte=None, techo=None, colore
     while k < largo:
         c = p0 + u * k
         prisma('baseAcero', [(-0.012, 0.004), (0.012, 0.004), (0.012, 0.02), (-0.012, 0.02)], c - n * (ancho / 2), c + n * (ancho / 2))
-        k += 0.3
+        k += 0.45
     for i, material in enumerate(colores):
         off = (i - (len(colores) - 1) / 2) * (ancho / (len(colores) + 0.5))
         r = 0.035 if i == 0 else 0.028
         a = p0 + n * off + Vector((0, 0, 0.02 + r))
         b = p1 + n * off + Vector((0, 0, 0.02 + r))
-        tubo(material, [a, a + u * (largo * 0.3) + Vector((0, 0, 0.004)), a + u * (largo * 0.7) - Vector((0, 0, 0.002)), b], r, lados=10, pasos=4)
+        tubo(material, [a, a + u * (largo * 0.3) + Vector((0, 0, 0.004)), a + u * (largo * 0.7) - Vector((0, 0, 0.002)), b], r, lados=10, pasos=2)
     paso = 1.5
     k = 0.3
     while k < largo:
@@ -1552,8 +1589,8 @@ def ventilador(x, y, z, indice):
     solido('torrePintura', anillos, cerrar=False)
     # Rejilla: 6 aros y 8 radios de varilla, el motor colgado en el centro.
     zr = z + 0.3
-    for k in range(6):
-        toro('baseAcero', (x, y, zr), 0.08 + k * 0.075, 0.0035, segmentos=40, lados=5)
+    for k in range(4):
+        toro('baseAcero', (x, y, zr), 0.1 + k * 0.1, 0.0035, segmentos=40, lados=4)
     for k in range(8):
         a = 2 * math.pi * k / 8
         barra('baseAcero', (x + 0.06 * math.cos(a), y + 0.06 * math.sin(a), zr), (x + 0.5 * math.cos(a), y + 0.5 * math.sin(a), zr), 0.004, lados=5)
@@ -1848,12 +1885,20 @@ TECHO = S0 + M.FALSO_TECHO
 FORJADO = S0 + M.ALTO_VESTIBULO
 DENTRO = M.VESTIBULO_LADO / 2 - 0.05   # cara de dentro del vidrio (31,95)
 NUCLEO = (-7.0, -5.0, 7.0, 5.0)
-SALA = (-21.0, 12.0, 21.0, DENTRO)
+# Las dos salas de cristal detrás del mostrador (torre_sala.py): la de control
+# al oeste y la de servidores al este, con el pasillo de los ascensores
+# (|x| < 9) libre entre las dos.
+SALAS = ((-27.0, -16.0, -9.0, -2.0), (9.0, -16.0, 27.0, -2.0))
+ZSALA = S0 + 4.2   # techo de las salas
 PILARES = [-25.2, -16.8, -8.4, 0.0, 8.4, 16.8, 25.2]
 
 
 def dentroDe(x, y, caja_, margen=0.0):
     return caja_[0] - margen < x < caja_[2] + margen and caja_[1] - margen < y < caja_[3] + margen
+
+
+def dentroDeSalas(x, y, margen=0.0):
+    return any(dentroDe(x, y, c, margen) for c in SALAS)
 
 
 def fachadaVestibulo():
@@ -1880,8 +1925,8 @@ def suelosYTecho():
     with zona('interior'):
         # Terrazo en el vestíbulo; suelo técnico de 3 cm en la sala.
         cajaEntre('torreTerrazo', -DENTRO, -DENTRO, S0 - 0.1, DENTRO, DENTRO, S0)
-        x0, y0, x1, y1 = SALA
-        cajaEntre('torreSueloTecnico', x0 + 0.1, y0 + 0.1, S0, x1 - 0.1, y1 - 0.4, S0 + 0.03)
+        for x0, y0, x1, y1 in SALAS:
+            cajaEntre('torreSueloTecnico', x0 + 0.1, y0 + 0.1, S0, x1 - 0.1, y1 - 0.1, S0 + 0.03)
         # Rejillas de los convectores junto al vidrio.
         for s in range(4):
             n, t = marco(s)
@@ -1905,13 +1950,12 @@ def suelosYTecho():
         while y < DENTRO - 1:
             x = -29.7
             while x < DENTRO - 1:
-                if not dentroDe(x, y, NUCLEO, 0.6):
+                if not dentroDe(x, y, NUCLEO, 0.6) and not dentroDeSalas(x, y, 0.4):
                     luminaria(x, y)
                     if abs(round(x / 4.2)) % 2 == 0 and abs(round(y / 4.2)) % 2 == 0:
                         luz((x, y, TECHO - 0.3), (1.0, 0.95, 0.88), 10.0, 'techo')
                 # Rociador y detector en medio de cada cuadro de 4,2 m.
-                if not dentroDe(x + 2.1, y + 2.1, NUCLEO, 0.6) and x + 2.1 < DENTRO - 1 and y + 2.1 < DENTRO - 1:
-                    cilindro('salaAluminio', (x + 2.1, y + 2.1, TECHO - 0.03), 0.012, 0.03, lados=8)
+                if not dentroDe(x + 2.1, y + 2.1, NUCLEO, 0.6) and not dentroDeSalas(x + 2.1, y + 2.1, 0.4) and x + 2.1 < DENTRO - 1 and y + 2.1 < DENTRO - 1:
                     cilindro('salaAluminio', (x + 2.1, y + 2.1, TECHO - 0.035), 0.03, 0.004, lados=16)
                     cilindro('torrePintura', (x + 2.1 + 0.6, y + 2.1, TECHO - 0.04), 0.06, 0.04, lados=24)
                 x += 4.2
@@ -1921,8 +1965,6 @@ def suelosYTecho():
             n, t = marco(s)
             for k in range(-5, 6):
                 c = n * (DENTRO - 1.5) + t * (k * 5.4)
-                if dentroDe(c.x, c.y, SALA, -0.5) and s != 2:
-                    continue
                 difusor(c, t)
         colisionCaja(nx0, ny0, S0, nx1, ny1, FORJADO)
 
@@ -1982,7 +2024,7 @@ def pilaresVestibulo():
     with zona('interior'):
         for x in PILARES:
             for y in PILARES:
-                if dentroDe(x, y, NUCLEO, 1.0) or dentroDe(x, y, SALA, 0.6):
+                if dentroDe(x, y, NUCLEO, 1.0) or dentroDeSalas(x, y, 0.6):
                     continue
                 if abs(x) < 0.1 and y < 0:
                     continue
@@ -2034,7 +2076,7 @@ def vitrinas():
     una maqueta de la torre dentro."""
     with zona('interior'):
         for x in (-12.6, 12.6):
-            for y in (-24.0, -12.0):
+            for y in (-27.0, -21.5):
                 cajaEntre('torreMetalOscuro', x - 0.8, y - 0.4, S0, x + 0.8, y + 0.4, S0 + 0.9, bisel=0.01)
                 cajaEntre('torreGranito', x - 0.82, y - 0.42, S0 + 0.9, x + 0.82, y + 0.42, S0 + 0.93, bisel=0.004)
                 z0 = S0 + 0.93
@@ -2061,97 +2103,6 @@ def contextoPuesto():
 
 
 _MATS = [None]
-
-
-def sala():
-    """Sala de control: mampara de vidrio con puerta, tabiques, 8 puestos de
-    sala_puesto.py, muro de 6 pantallas, 10 racks con servidores y LEDs,
-    armarios eléctricos, rejillas y bandejas de cables colgadas del techo."""
-    x0, y0, x1, y1 = SALA
-    with zona('interior'):
-        # Tabiques laterales de yeso.
-        for x in (x0, x1):
-            cajaEntre('torreYeso', x - 0.08, y0, S0, x + 0.08, y1 - 0.15, TECHO)
-            colisionCaja(x - 0.08, y0, S0, x + 0.08, y1, TECHO)
-        # Mampara al sur con puerta de 2 m en medio.
-        for a, b in ((x0, -1.0), (1.0, x1)):
-            n = max(1, round((b - a) / 1.4))
-            paso = (b - a) / n
-            for k in range(n):
-                cajaEntre('torreVidrioInterior', a + paso * k + 0.03, y0 - 0.006, S0 + 0.1, a + paso * (k + 1) - 0.03, y0 + 0.006, TECHO - 0.06)
-            for k in range(n + 1):
-                xx = a + paso * k
-                cajaEntre('salaAluminio', xx - 0.03, y0 - 0.04, S0, xx + 0.03, y0 + 0.04, TECHO, bisel=0.003)
-            cajaEntre('salaAluminio', a, y0 - 0.04, S0, b, y0 + 0.04, S0 + 0.1, bisel=0.003)
-            cajaEntre('salaAluminio', a, y0 - 0.04, TECHO - 0.06, b, y0 + 0.04, TECHO, bisel=0.003)
-            colisionCaja(a, y0 - 0.05, S0, b, y0 + 0.05, TECHO)
-        cajaEntre('salaAluminio', -1.0, y0 - 0.05, S0 + 2.4, 1.0, y0 + 0.05, TECHO, bisel=0.003)
-        cartel('sala', (0, y0 - 0.052, S0 + 2.75), (0, -1), 1.0)
-        cartel('personal', (1.35, y0 - 0.046, S0 + 1.5), (0, -1), 0.36)
-        # Muro de pantallas: bastidor y 2 x 3 pantallas de 2,2 x 1,25 m.
-        ym = y1 - 1.4
-        an, al = 2.2, 1.25
-        zc = S0 + 2.9
-        cajaEntre('torreMetalOscuro', -3 * (an + 0.04) / 2 - 0.1, ym, zc - al - 0.15, 3 * (an + 0.04) / 2 + 0.1, ym + 0.12, zc + al + 0.15, bisel=0.01)
-        for x in (-3.8, 3.8):
-            cajaEntre('torreMetalOscuro', x - 0.08, ym + 0.12, S0, x + 0.08, ym + 0.3, zc + al + 0.15, bisel=0.008)
-            cajaEntre('torreMetalOscuro', x - 0.3, ym - 0.2, S0, x + 0.3, ym + 0.6, S0 + 0.03, bisel=0.006)
-        colisionCaja(-3.9, ym - 0.2, S0, 3.9, ym + 0.6, zc + al + 0.15)
-        k = 1
-        for fila in range(2):
-            for col in range(3):
-                cx = (col - 1) * (an + 0.04)
-                cz = zc + (0.5 - fila) * (al + 0.04)
-                cajaEntre('torreMetalOscuro', cx - an / 2 - 0.012, ym - 0.04, cz - al / 2 - 0.012, cx + an / 2 + 0.012, ym, cz + al / 2 + 0.012, bisel=0.004)
-                nombre = 'pantallaMuro%d' % k
-                with suelta(nombre, (cx, ym - 0.041, cz)):
-                    e = esquinasPantalla((cx, ym - 0.041, cz), (0, -1), an, al)
-                    quad('torrePantalla', e)
-                k += 1
-        luz((0, ym - 1.0, zc), (0.45, 0.65, 1.0), 9.0, 'pantalla')
-        # Puestos: 2 filas de 4 mirando al muro (+y).
-        ctx = contextoPuesto()
-        indice = 0
-        for yf in (y1 - 7.0, y1 - 10.6):
-            for xp in (-3.3, -1.1, 1.1, 3.3):
-                monitores = []
-                antes = len(E.puestos)
-                sala_puesto.puesto(ctx, xp, yf, indice, monitores, S0 + 0.03, esquinasPantalla)
-                indice += 1
-                del antes
-                nombre = 'pantallaPC%d' % indice
-                esquinas, _ = monitores[0]
-                c = sum((Vector(e) for e in esquinas), Vector()) / 4
-                with suelta(nombre, c):
-                    quad('torrePantalla', esquinas)
-                colisionCaja(xp - 0.9, yf - 0.4, S0, xp + 0.9, yf + 0.4, S0 + 0.77)
-        sala_puesto.terminar(ctx)
-        racks(x0 + 0.1)
-        # Armarios eléctricos (SAI) en el tabique este.
-        for k in range(3):
-            y = y0 + 1.2 + k * 0.85
-            armario(x1 - 0.08, y)
-        cartel('electrico', (x1 - 0.09, y0 + 0.4, S0 + 1.6), (-1, 0), 0.3)
-        extintor((x1 - 0.08, y0 + 3.9, S0), (-1, 0))
-        extintor((x0 + 0.08, y0 + 8.5, S0), (1, 0))
-        # Rejillas de retorno en los tabiques.
-        for x, sx in ((x0, 1), (x1, -1)):
-            for y in (y0 + 7.0, y0 + 13.0):
-                rejillaPared((x + sx * 0.08, y, S0 + 4.6), (sx, 0))
-        # Bandejas colgadas del techo: principal este-oeste, ramal a los
-        # racks y ramal al muro de pantallas, con bajadas.
-        zb = TECHO - 0.75
-        bandejaCables((x0 + 0.7, y0 + 1.0, zb), (x1 - 0.7, y0 + 1.0, zb), ancho=0.5, techo=TECHO)
-        bandejaCables((x0 + 1.6, y0 + 1.0, zb), (x0 + 1.6, y0 + 7.2, zb), ancho=0.4, techo=TECHO)
-        bandejaCables((0.0, y0 + 1.0, zb), (0.0, ym - 0.3, zb), ancho=0.3, techo=TECHO, colores=('salaGoma', 'torreCableAmarillo'))
-        for k in range(10):
-            yr = y0 + 1.6 + k * 0.6
-            for j, mat in enumerate(('torreCableAzul', 'salaGoma', 'torreCableAmarillo')):
-                xx = x0 + 1.45 + j * 0.06
-                tubo(mat, [(xx, yr, zb + 0.03), (xx + 0.02, yr, zb - 0.25), (x0 + 0.75 + j * 0.05, yr, S0 + 2.25), (x0 + 0.75 + j * 0.05, yr, S0 + 2.05)], 0.012, lados=8, pasos=5)
-        for j, mat in enumerate(('salaGoma', 'torreCableAmarillo', 'salaGoma')):
-            xx = -0.08 + j * 0.08
-            tubo(mat, [(xx, ym - 0.3, zb + 0.03), (xx, ym - 0.1, zb - 0.2), (xx, ym + 0.06, zc + al + 0.2), (xx, ym + 0.08, zc + 0.5)], 0.014, lados=8, pasos=5)
 
 
 def esquinasPantalla(centro, mira, ancho, alto, adelante=0.0):
@@ -2187,59 +2138,12 @@ def armario(x, y):
     colisionCaja(x - 0.63, y - 0.4, S0, x, y + 0.4, S0 + 2.03)
 
 
-def racks(x):
-    """10 racks de 42U (0,6 x 1,07 x 2 m) contra el tabique oeste, mirando
-    al este: bastidor, puerta de vidrio con marco, servidores con bahías y
-    LEDs, paneles de parcheo con latiguillos y la puerta trasera perforada."""
-    y0 = SALA[1] + 1.3
-    fondo = 1.07
-    xa = x + 0.05
-    xb = xa + fondo
-    for k in range(10):
-        ya = y0 + k * 0.6
-        yb = ya + 0.6
-        cajaEntre('torreMetalOscuro', xa, ya + 0.003, S0 + 0.03, xb, yb - 0.003, S0 + 2.03, bisel=0.006)
-        cajaEntre('torrePerforada', xa - 0.004, ya + 0.02, S0 + 0.08, xa + 0.001, yb - 0.02, S0 + 1.98)
-        # Interior visible tras el vidrio: hueco oscuro y 14 equipos.
-        cajaEntre('torreRanura', xb - 0.06, ya + 0.05, S0 + 0.1, xb + 0.0005, yb - 0.05, S0 + 1.95)
-        zu = S0 + 0.15
-        azar = random.Random(k)
-        for u in range(14):
-            alto = 0.0445 * (2 if u % 3 else 1)
-            zc = zu + alto / 2
-            parche = u % 5 == 2
-            cajaEntre('torreMetalOscuro' if not parche else 'salaAluminio', xb - 0.09, ya + 0.06, zu + 0.002, xb - 0.03, yb - 0.06, zu + alto - 0.002, bisel=0.002, segmentos=1)
-            if parche:
-                for j in range(12):
-                    yy = ya + 0.09 + j * 0.035
-                    caja('torreRanura', (xb - 0.0295, yy, zc), (0.002, 0.014, 0.012))
-                    mat = ('torreCableAzul', 'torreCableAmarillo', 'torreCableAzul')[j % 3]
-                    tubo(mat, [(xb - 0.028, yy, zc), (xb + 0.01, yy, zc - 0.01), (xb + 0.015, yy + 0.03, zc - 0.06), (xb - 0.02, ya + 0.06, zc - 0.1)], 0.003, lados=5, pasos=3)
-            else:
-                for j in range(8):
-                    yy = ya + 0.1 + j * 0.042
-                    caja('salaPlastico', (xb - 0.0295, yy, zc), (0.002, 0.034, alto - 0.012))
-                for j, mat in enumerate(('torreLedVerde', 'torreLedAzul' if azar.random() > 0.3 else 'torreLedVerde', 'torreLedAmbar' if azar.random() > 0.8 else 'torreLedApagado')):
-                    caja(mat, (xb - 0.029, yb - 0.08 - j * 0.012, zc), (0.003, 0.006, 0.006))
-            zu += alto + 0.004
-        # Puerta de vidrio con marco y maneta.
-        cajaEntre('torreVidrioInterior', xb + 0.01, ya + 0.03, S0 + 0.1, xb + 0.016, yb - 0.03, S0 + 1.96)
-        for a, b, c, e in ((ya + 0.01, ya + 0.04, S0 + 0.08, S0 + 1.98), (yb - 0.04, yb - 0.01, S0 + 0.08, S0 + 1.98), (ya + 0.04, yb - 0.04, S0 + 0.08, S0 + 0.11), (ya + 0.04, yb - 0.04, S0 + 1.95, S0 + 1.98)):
-            cajaEntre('torreMetalOscuro', xb + 0.005, a, c, xb + 0.022, b, e)
-        caja('salaAluminio', (xb + 0.03, yb - 0.07, S0 + 1.1), (0.02, 0.025, 0.2), bisel=0.005)
-        # Ventilador de techo del rack y entrada de cables.
-        cilindro('torreRanura', ((xa + xb) / 2, (ya + yb) / 2, S0 + 2.03), 0.1, 0.002, lados=24)
-        cajaEntre('salaGoma', xa + 0.1, ya + 0.15, S0 + 2.03, xa + 0.4, yb - 0.15, S0 + 2.035)
-        for j in range(4):
-            caja('torreRanura', (xa + 0.2 + j * 0.15, (ya + yb) / 2, S0 + 2.0305), (0.06, 0.25, 0.001))
-    colisionCaja(xa, y0, S0, xb + 0.03, y0 + 6.0, S0 + 2.03)
-
-
 # Construcción -----------------------------------------------------------------------------
 
 def construir(mats=None, interior=True):
     """La torre completa. Devuelve (datos del contrato, objetos)."""
     reiniciar()
+    sala_puesto.BAJO = True
     mats = mats if mats is not None else Materiales()
     _MATS[0] = mats
     plaza()
@@ -2254,7 +2158,8 @@ def construir(mats=None, interior=True):
     if interior:
         recepcion()
         vitrinas()
-        sala()
+        import torre_sala
+        torre_sala.salas()
     fuste()
     zd = corona()
     zb = azotea(zd)
@@ -2286,6 +2191,7 @@ def fachadaLejos(d, z0, z1, zRef, alto=M.ALTO_PISO, vDesde=0.0, vHasta=None):
 
 def construirLejos(mats=None):
     reiniciar()
+    sala_puesto.BAJO = True
     mats = mats if mats is not None else Materiales()
     _MATS[0] = mats
     s = M.SUELO_VESTIBULO

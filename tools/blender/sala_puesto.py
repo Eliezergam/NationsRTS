@@ -37,6 +37,25 @@ from mathutils import Matrix, Vector
 
 U = 0.01905  # paso de las teclas
 
+# Detalle reducido para el modelo de la torre (torre_modelo.py): lo mismo con
+# lo que se ve a 1 m (teclas, ruedas, cables) pero sin letras en las teclas,
+# sin biseles de menos de 4 mm y con los lados que hacen falta por radio.
+# Un puesto pasa de 64 000 a unos 8 000 triángulos.
+BAJO = False
+PRECISION = 0.004
+# Piezas que no se ven a 1 m (tapas de las ruedas, juntas, rejillas laterales).
+OMITIR_BAJO = ('tapaRueda', 'tapaRadio', 'vastago', 'juntaLateral', 'rejillaTorre', 'rejillaLado', 'rejillaMonitor')
+
+
+def _lados(radio, n):
+    if not BAJO:
+        return n
+    if radio <= PRECISION:
+        return min(n, 8)
+    k = math.ceil(math.pi / math.acos(max(-1.0, 1 - PRECISION / radio)))
+    return int(max(min(8, n), min(n, k + k % 2)))
+
+
 # Lo que hay que convertir a malla al acabar (las letras de las teclas).
 _textos = []
 # Mallas de teclas ya hechas, por forma (se comparten entre los 6 puestos).
@@ -72,6 +91,10 @@ def _aplicar(objeto):
 def biselar(objeto, ancho, segmentos=3, angulo=30):
     """Bisel redondo en las aristas de más de `angulo` grados y normales
     ponderadas por el área (los planos grandes quedan planos)."""
+    if BAJO:
+        if ancho < 0.004:
+            ancho = 0.0
+        segmentos = 1
     if ancho > 0:
         mod = objeto.modifiers.new('bisel', 'BEVEL')
         mod.width = ancho
@@ -125,6 +148,14 @@ def _uv(objeto, tamano):
 
 def _poner(ctx, objeto, tamanoUV=0.5):
     """Lo deja en la lista del puesto con su UV (proyección del mundo)."""
+    if BAJO and objeto.name.split('.')[0] in OMITIR_BAJO:
+        bpy.data.objects.remove(objeto)
+        return None
+    if BAJO and objeto.type == 'MESH' and objeto.name.split('.')[0] not in ('tecla', 'rueda', 'piloto'):
+        # Lo de menos de 12 mm (puertos, tornillos, LEDs) no se ve a 1 m.
+        if max(objeto.dimensions) < 0.012 and len(objeto.data.vertices) > 8:
+            bpy.data.objects.remove(objeto)
+            return None
     if not objeto.data.uv_layers:
         _uv(objeto, tamanoUV)
     ctx['piezas'].append(objeto)
@@ -142,6 +173,7 @@ def caja(ctx, nombre, centro, tamano, material, radio=0.0, segmentos=3, giro=Non
 
 
 def cilindro(ctx, nombre, centro, radio, alto, material, eje=(0, 0, 1), segmentos=64, bisel=0.0, radioArriba=None):
+    segmentos = _lados(max(radio, radioArriba or 0.0), segmentos)
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segmentos, radius1=radio,
                           radius2=radio if radioArriba is None else radioArriba, depth=alto)
@@ -154,6 +186,7 @@ def cilindro(ctx, nombre, centro, radio, alto, material, eje=(0, 0, 1), segmento
 
 def anillo(ctx, nombre, centro, radioFuera, radioDentro, alto, material, eje=(0, 0, 1), segmentos=64):
     """Arandela: tubo corto de pared `radioFuera - radioDentro`."""
+    segmentos = _lados(radioFuera, segmentos)
     bm = bmesh.new()
     aros = []
     for r, z in ((radioFuera, -alto / 2), (radioFuera, alto / 2), (radioDentro, alto / 2), (radioDentro, -alto / 2)):
@@ -221,6 +254,9 @@ def solido(ctx, nombre, anillos, material, bisel=0.0, segmentos=3, cerrar=True):
 
 def barrido(ctx, nombre, puntos, radio, material, segmentos=16, pasos=6):
     """Tubo redondo (cable, barra) que pasa suave por `puntos`."""
+    if BAJO:
+        segmentos = min(segmentos, max(5, _lados(radio, segmentos)) if radio < 0.004 else _lados(radio, segmentos))
+        pasos = max(2, pasos // 2)
     p = [Vector(x) for x in puntos]
     # Catmull-Rom para que sea una curva continua.
     curva = []
@@ -249,6 +285,8 @@ def mover(objetos, matriz):
 
 
 def texto(ctx, contenido, tamano, matriz):
+    if BAJO:
+        return None
     curva = bpy.data.curves.new('leyenda', 'FONT')
     curva.body = contenido
     curva.size = tamano
@@ -301,7 +339,7 @@ def _tecla(contorno, material):
     malla.materials.append(material)
     plantilla = bpy.data.objects.new('teclaPlantilla', malla)
     bpy.context.scene.collection.objects.link(plantilla)
-    biselar(plantilla, 0.0009, 2, 25)
+    biselar(plantilla, 0.0009 if not BAJO else 0.0, 2, 25)
     datos = plantilla.data
     bpy.data.objects.remove(plantilla)
     _plantillas[clave] = datos
@@ -443,7 +481,7 @@ def _superficieRaton(u, v):
 
 def raton(ctx, centro, giro=0.0):
     hecho = []
-    nu, nv = 40, 64
+    nu, nv = (16, 24) if BAJO else (40, 64)
     bm = bmesh.new()
     rejilla = []
     for j in range(nv + 1):
@@ -505,7 +543,7 @@ def raton(ctx, centro, giro=0.0):
     def parche(nombre, u0, u1, v0, v1, fuera, grueso, material, bisel):
         anillos = []
         bm = bmesh.new()
-        n = 8
+        n = 3 if BAJO else 8
         filas = []
         for j in range(n + 1):
             v = v0 + (v1 - v0) * j / n
@@ -652,8 +690,8 @@ def mesa(ctx, x, y, suelo, zm):
         hecho.append(cilindro(ctx, 'varilla', (x - 0.05, y + 0.27 + dy, zb), 0.003, 1.1, 'cromo', eje=(1, 0, 0), segmentos=12))
     for dy in (-0.05, 0.05):
         hecho.append(cilindro(ctx, 'varilla', (x - 0.05, y + 0.27 + dy, zb + 0.05), 0.0025, 1.1, 'cromo', eje=(1, 0, 0), segmentos=12))
-    for k in range(12):
-        xv = x - 0.6 + k * 0.1
+    for k in range(6 if BAJO else 12):
+        xv = x - 0.6 + k * (0.2 if BAJO else 0.1)
         hecho.append(barrido(ctx, 'varilla', [(xv, y + 0.22, zb + 0.05), (xv, y + 0.22, zb), (xv, y + 0.32, zb), (xv, y + 0.32, zb + 0.05)], 0.0022, 'cromo', segmentos=10, pasos=2))
     for o in hecho:
         _poner(ctx, o, 1.0)
@@ -712,7 +750,7 @@ def silla(ctx, x, y, suelo, giro):
     # Espina del respaldo y respaldo de malla con su marco.
     hecho.append(barrido(ctx, 'espina', [(0, -0.1, 0.36), (0, -0.2, 0.37), (0, -0.27, 0.46), (0, -0.29, 0.6)], 0.018, 'salaAluminio', segmentos=24))
     respaldo = Matrix.Translation((0, -0.26, 0.55)) @ Matrix.Rotation(math.radians(12), 4, 'X')
-    nu, nv = 28, 22
+    nu, nv = (14, 8) if BAJO else (28, 22)
     for nombre, encoge, grueso, material, delante in (('marcoRespaldo', 0.0, 0.026, 'salaPlastico', 0.0), ('mallaRespaldo', 0.07, 0.004, 'salaMalla', 0.006)):
         bm = bmesh.new()
         rej = []

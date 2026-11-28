@@ -44,6 +44,16 @@ Unidades y ejes:
 - **Pantallas:** `pantalla*` como objetos sueltos (en el almacén, `almacen/sala.lua` les pone la imagen viva).
 - **Antena:** las piezas que giran, como el radar, van sueltas con el origen en su eje (`giro*`).
 
+Planta baja (`tools/blender/torre_sala.py`): detrás del mostrador hay dos salas de cristal a los lados del pasillo de
+los ascensores (|x| < 9 libre), visibles desde la puerta:
+- oeste, sala de control (x -27..-9, y -16..-2): muro de 10 `pantallaMuro1..10`, 8 puestos con su `pantallaPC1..8`,
+  casetes y splits de aire, rejillas, bandejas de cables con bajadas a cada puesto;
+- este, sala de servidores (x 9..27): 20 racks con LEDs, 2 climatizadoras de precisión, armarios de SAI, bandejas.
+Cada sala tiene su falso techo a z = 6,2 (`ZSALA`) y 3 a 5 luces `'techo'` en `torre.lua`; los muros, las mamparas (con
+hueco de puerta), el muro de pantallas, los puestos, las filas de racks y las climatizadoras llevan caja de colisión.
+El modelo de cerca pesa unos 306 000 triángulos (antes 1 035 000): lados de cilindro por radio, biseles solo donde se
+ven y puestos con el detalle reducido de `sala_puesto.BAJO`.
+
 `assets/batalla/torre/torre_lejos.glb` (desde unos 150 m): la misma silueta sin el interior ni lo pequeño, con unos
 15 000 triángulos.
 
