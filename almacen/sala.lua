@@ -311,7 +311,7 @@ end
 
 -- Foto del mapa en vivo: zoom como el del mapa con iconos y nombres, y cada
 -- cuánto se rehace (s).
-SalaControl.zoomMapa = 0.07
+SalaControl.zoomMapa = 0.14
 SalaControl.refrescoMapa = 1
 
 --- Foto en vivo del mapa 2D centrada en la capital de la nación del

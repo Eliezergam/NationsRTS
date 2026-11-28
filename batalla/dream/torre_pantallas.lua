@@ -37,7 +37,7 @@ TorrePantallas.brilloMuro = 1.6
 TorrePantallas.brilloMonitores = 1.8
 -- El mapa del muro: foto en vivo del mapa 2D (Mundo:dibujarFoto) alrededor
 -- del asentamiento, con el zoom del mapa de cerca, cada `refrescoMapa` s.
-TorrePantallas.zoomMapa = 0.07
+TorrePantallas.zoomMapa = 0.14
 TorrePantallas.refrescoMapa = 1
 
 local VERDE = { 0.35, 0.95, 0.55 }
