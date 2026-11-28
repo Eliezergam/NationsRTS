@@ -526,12 +526,10 @@ end
 -- la pista con su explanada y la plataforma de los aviones al norte. Lo
 -- demás del recinto lleva árboles como el campo (el dueño, 27-nov).
 function Plano:estorbaArbol(x, y)
-    -- Sin árboles dentro del recinto, para que lo que se construya no caiga
-    -- encima de uno (decisión mía al quitar las calles, no del dueño: él
-    -- pidió quitar las calles y dejar pasto y tierra, 28-nov).
-    if self.torre and self:dentro(x, y, 60) then
-        return true
-    end
+    -- Dentro del recinto del asentamiento también hay árboles (el dueño,
+    -- 28-nov): al elegir dónde va una obra, los de su huella desaparecen
+    -- antes de empezar (la obra queda apuntada como huella y lo de abajo
+    -- los aparta a 10 m).
     -- 10 m de los edificios: la copa de un roble grande mide unos 9 m de
     -- radio (con 6 m se metía por las fachadas y los tejados; 27-nov).
     if self:ocupado(x, y, 100) or (self.vias ~= nil and self.vias:sobre(x, y, 40)) then
