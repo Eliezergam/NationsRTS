@@ -1700,6 +1700,9 @@ function Simulacion:ejecutar(c)
         return self:reparar(c.nacion, c.ciudad, c.puntos)
     elseif t == 'fabricarAvion' then
         return self:fabricarAvion(c.nacion, c.ciudad)
+    elseif t == 'construirEdificio' then
+        -- Un edificio en el recinto del asentamiento (mundo/simulacion/edificios.lua).
+        return self:construirEdificio(c.nacion, c.ciudad, c.edificio)
     elseif t == 'bandera' then
         return self:plantarBandera(c.nacion, c.x, c.y)
     elseif t == 'recolectar' then
@@ -4461,6 +4464,7 @@ function Simulacion:terminarDia()
     self:asaltarTrasChoque()
     self:recolectarDia()
     self:diaAviones()
+    self:diaEdificios()
     -- Banderas guardadas que ya están normales o que ya no son de borde, y su guarnición.
     self:revisarBanderas()
     self:recuperar()
@@ -4505,6 +4509,7 @@ require('mundo.simulacion.guardado').instalar(Simulacion)
 require('mundo.simulacion.recoleccion').instalar(Simulacion)
 -- Aviones de transporte (mundo/simulacion/aviones.lua) -----------------------------------------
 require('mundo.simulacion.aviones').instalar(Simulacion)
+require('mundo.simulacion.edificios').instalar(Simulacion)
 -- Ondix, la red social: los presidentes publican por los hechos de la partida.
 require('mundo.simulacion.ondix').instalar(Simulacion)
 

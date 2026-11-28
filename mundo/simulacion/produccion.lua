@@ -676,7 +676,8 @@ function Produccion:avanzarFabrica(c)
     local reglas = Simulacion.produccion
     local cola = c.fabrica
     if cola and not self:sitiada(c) then
-        local lineas = c.nivel or 1
+        -- Una línea más por cada fábrica de robots terminada (mundo/simulacion/edificios.lua).
+        local lineas = (c.nivel or 1) + Simulacion.Edificios.lineasExtra(c)
         local k = 1
         while k <= #cola and lineas > 0 do
             local o = cola[k]

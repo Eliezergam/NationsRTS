@@ -153,7 +153,7 @@ function TorrePantallas:ordenador(k)
     memoria.ordenadoresTorre = memoria.ordenadoresTorre or {}
     local guardados = memoria.ordenadoresTorre
     local nuevo = not guardados[k]
-    local pc = Ordenador.nuevo(k, guardados[k])
+    local pc = Ordenador.nuevo(k, guardados[k], 'torre')
     guardados[k] = pc.datos
     if nuevo then
         local inicio = require('almacen.sala').inicioPC or {}
@@ -205,6 +205,11 @@ function TorrePantallas:pintarOrdenadores()
         misiles = almacen and almacen:getMisiles() or 0,
         capacidad = almacen and almacen:getCapacidad() or 0,
         reloj = self.reloj,
+        -- El asentamiento y quién juega (almacen/pc/programas/construccion.lua).
+        sim = self.datos.mundo and self.datos.mundo.sim,
+        ciudad = self.datos.ciudad,
+        nacion = self.datos.nacionId,
+        jugador = self.datos.jugador,
     }
     for _, pc in ipairs(self.ordenadores) do
         if not pc.enUso then

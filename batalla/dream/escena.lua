@@ -700,6 +700,9 @@ function EscenaDream.nueva(mundo, combate)
         self.torreSitio:ponerPantallas({
             nacion = defensor and defensor.nombre,
             nacionId = defensor and defensor.id,
+            -- Para el programa Construcción (almacen/pc/programas/construccion.lua).
+            ciudad = combate and combate.sitio and combate.sitio.capital and combate.sitio.id,
+            jugador = combate and combate.atacante and combate.atacante.id,
             -- El mapa 2D en vivo del muro (Mundo:dibujarFoto).
             mundo = mundo,
             mapaX = combate and combate.sitio and combate.sitio.mapaX,

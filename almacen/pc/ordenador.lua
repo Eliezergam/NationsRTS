@@ -57,11 +57,30 @@ function Ordenador.programas()
     return programas
 end
 
---- Los programas en el orden del menú: { { nombre, modulo }, ... }.
-function Ordenador.programasEnOrden()
+--- ¿Está el programa `m` en un ordenador de `lugar`? Como en los PC de
+-- verdad, hay programas que solo están instalados en algunos: `m.soloEn` =
+-- { 'torre' } (los de la sala de control de la torre del asentamiento) o
+-- { 'almacen' }; sin `soloEn`, en todos.
+function Ordenador.instalado(m, lugar)
+    if not m.soloEn then
+        return true
+    end
+    for _, l in ipairs(m.soloEn) do
+        if l == (lugar or 'almacen') then
+            return true
+        end
+    end
+    return false
+end
+
+--- Los programas en el orden del menú: { { nombre, modulo }, ... }. Con
+-- `lugar`, solo los instalados ahí.
+function Ordenador.programasEnOrden(lugar)
     local lista = {}
     for nombre, m in pairs(Ordenador.programas()) do
-        lista[#lista + 1] = { nombre = nombre, m = m }
+        if lugar == nil or Ordenador.instalado(m, lugar) then
+            lista[#lista + 1] = { nombre = nombre, m = m }
+        end
     end
     table.sort(lista, function(a, b)
         return (a.m.orden or 99) < (b.m.orden or 99)
@@ -70,9 +89,11 @@ function Ordenador.programasEnOrden()
 end
 
 --- El ordenador `numero` (1-6). `datos`: lo que guardó la última vez, o nil.
-function Ordenador.nuevo(numero, datos)
+function Ordenador.nuevo(numero, datos, lugar)
     local self = setmetatable({}, Ordenador)
     self.numero = numero
+    -- Dónde está: 'almacen' o 'torre' (qué programas tiene instalados).
+    self.lugar = lugar or 'almacen'
     self.nombre = 'puesto-' .. numero
     self.datos = datos or { ventanas = {} }
     self.archivos = Archivos.nuevo(self.nombre, self.datos.casa)
@@ -101,7 +122,7 @@ end
 -- a su `nuevo` (por ejemplo { archivo = '/red/almacen/polvorin.hoja' }).
 function Ordenador:abrir(programa, x, y, w, h, opciones)
     local modulo = Ordenador.programas()[programa]
-    if not modulo then
+    if not (modulo and Ordenador.instalado(modulo, self.lugar)) then
         return nil
     end
     if not x then
@@ -360,7 +381,7 @@ local function iconos(self, h)
         { nombre = 'Carpeta personal', dibujar = iconoPersonal, programa = 'archivos', opciones = { ruta = '/home/operador' } },
         { nombre = 'Red del almacén', dibujar = iconoRed, programa = 'archivos', opciones = { ruta = '/red/almacen' } },
     }
-    for _, p in ipairs(Ordenador.programasEnOrden()) do
+    for _, p in ipairs(Ordenador.programasEnOrden(self.lugar)) do
         if p.m.icono and p.nombre ~= 'archivos' then
             lista[#lista + 1] = { nombre = p.m.titulo, dibujar = p.m.icono, programa = p.nombre }
         end
@@ -513,7 +534,7 @@ end
 -- El menú de programas (encima del botón del panel).
 local function menu(self, h)
     local g = love.graphics
-    local lista = Ordenador.programasEnOrden()
+    local lista = Ordenador.programasEnOrden(self.lugar)
     local alto = 48
     local w = 300
     local x, y = 6, h - Ordenador.altoPanel - 16 - #lista * alto - 44

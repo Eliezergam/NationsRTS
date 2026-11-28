@@ -414,8 +414,10 @@ function Aviones:diaAviones()
         local c = e.ciudades[cid]
         if c.obraAviones then
             local quedan = {}
+            -- Con hangar, cada día cuenta doble (mundo/simulacion/edificios.lua).
+            local ritmo = Simulacion.Edificios.ritmoAviones(c)
             for _, o in ipairs(c.obraAviones) do
-                o.dias = o.dias - 1
+                o.dias = o.dias - ritmo
                 if o.dias <= 0 then
                     if c.nacion and e.naciones[c.nacion] then
                         self:nuevoAvion(c.nacion, cid)

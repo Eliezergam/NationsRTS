@@ -88,6 +88,7 @@ function Escena.describir(mundo, fuerzas, objetivo, angulo)
         cy = cy,
         angulo = angulo,
         atacante = {
+            id = fuerzas.nacion,
             nombre = nacionA and nacionA.nombre or '?',
             color = nacionA and nacionA.color or { 1, 1, 1 },
             tanques = fuerzas.tanques or 0,
@@ -109,6 +110,7 @@ function Escena.describir(mundo, fuerzas, objetivo, angulo)
             fuerza = Simulacion.fuerzaDe(objetivo),
         },
         sitio = {
+            id = objetivo.id,
             tipo = tipoSitio,
             -- Todas las ciudades del mapa son capitales (mundo/ciudades.lua).
             capital = esCiudad,
