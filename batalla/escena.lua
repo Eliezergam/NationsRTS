@@ -136,7 +136,7 @@ function Escena.copiarEdificios(lista)
     end
     local copia = {}
     for _, b in ipairs(lista) do
-        copia[#copia + 1] = { tipo = b.tipo, hueco = b.hueco, dias = b.dias }
+        copia[#copia + 1] = { tipo = b.tipo, hueco = b.hueco, dias = b.dias, avance = require('mundo.simulacion.edificios').avance(b) }
     end
     return copia
 end

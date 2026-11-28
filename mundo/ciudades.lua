@@ -605,11 +605,12 @@ end
 
 function Ciudades.sitioMaqueta(ciudad)
     -- Lo construido en el recinto (mundo/simulacion/edificios.lua) como texto
-    -- «tipo:hueco:obra;…»: si cambia (una obra nueva o terminada), la maqueta
-    -- es otra.
+    -- «tipo:hueco:avance;…» (avance en décimas, 10 terminado): si cambia (una
+    -- obra nueva, que avanza o que se termina), la maqueta es otra.
+    local Edificios = require('mundo.simulacion.edificios')
     local partes = {}
     for _, b in ipairs(ciudad.datos and ciudad.datos.edificios or {}) do
-        partes[#partes + 1] = string.format('%s:%d:%d', b.tipo, b.hueco, (b.dias or 0) > 0 and 1 or 0)
+        partes[#partes + 1] = string.format('%s:%d:%d', b.tipo, b.hueco, math.floor(Edificios.avance(b) * 10))
     end
     local edificios = table.concat(partes, ';')
     local s = ciudad.sitioMaqueta

@@ -135,6 +135,15 @@ function Edificios:diaEdificios()
     end
 end
 
+--- Lo hecho de la obra de `b` (0 recién encargada, 1 terminada).
+function Edificios.avance(b)
+    local regla = Edificios.reglas.tipos[b.tipo]
+    if (b.dias or 0) <= 0 or not regla then
+        return 1
+    end
+    return math.max(0, 1 - b.dias / regla.dias)
+end
+
 --- Líneas de fabricación de más que dan las fábricas de robots de `c`.
 function Edificios.lineasExtra(c)
     return Edificios.cuantos(c, 'fabricaRobots', true)

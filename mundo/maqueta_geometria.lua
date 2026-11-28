@@ -233,10 +233,12 @@ function MaquetaGeometria.hacer(semilla, sitio)
     end
     local x, y = sitio.x, sitio.y
     local suelo = SueloSitio.nuevo(contexto.terreno, x, y)
-    -- Lo construido en el recinto, de «tipo:hueco:obra;…» (mundo/ciudades.lua).
+    -- Lo construido en el recinto, de «tipo:hueco:avance;…» (avance en
+    -- décimas, 10 terminado; mundo/ciudades.lua).
     local edificios = {}
-    for tipo, hueco, obra in (sitio.edificios or ''):gmatch('(%w+):(%d+):(%d)') do
-        edificios[#edificios + 1] = { tipo = tipo, hueco = tonumber(hueco), dias = obra == '1' and 1 or 0 }
+    for tipo, hueco, avance in (sitio.edificios or ''):gmatch('(%w+):(%d+):(%d+)') do
+        local a = tonumber(avance) / 10
+        edificios[#edificios + 1] = { tipo = tipo, hueco = tonumber(hueco), dias = a < 1 and 1 or 0, avance = a }
     end
     local plano = Plano.generar(suelo, {
         tipo = sitio.tipo,

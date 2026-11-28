@@ -630,10 +630,18 @@ function Plano:edificio(i0, j0, w, d, e)
     -- Pilares en todos los nodos del contorno, por piso; con la puerta del
     -- hangar (`portonGrande`), ninguno en medio de su fachada.
     local principal = e.puerta or 's'
+    -- En obra (edificio del recinto sin terminar, `e.obra` con su `avance`
+    -- de 0 a 1): crece por etapas, los pilares de cada piso (etapa 2k+1) y
+    -- sus muros (2k+2); el techo, al terminar. Las ventanas se sortean igual
+    -- en todas las etapas, así el edificio acaba como se veía crecer.
+    local etapas = math.huge
+    if e.obra then
+        etapas = 1 + math.floor(math.max(0, math.min(0.999, e.avance or 0)) * 2 * pisos)
+    end
     local function libre(lado, k)
         return e.portonGrande and lado == principal and k > 1 and k < ((lado == 's' or lado == 'n') and w or d) - 1
     end
-    for k = 0, pisos - 1 do
+    for k = 0, math.min(pisos - 1, math.floor((etapas - 1) / 2)) do
         local zk = z + k * Plano.piso
         for i = 0, w do
             local ax, ay = self:nodo(i0 + i, j0)
@@ -656,8 +664,7 @@ function Plano:edificio(i0, j0, w, d, e)
             end
         end
     end
-    -- En obra (edificio del recinto encargado y sin terminar): la losa y la
-    -- estructura, sin muros, techo ni forjados.
+    -- En obra, la losa de hormigón debajo de todo.
     if e.obra then
         for j = 0, d - 1 do
             for i = 0, w - 1 do
@@ -665,11 +672,6 @@ function Plano:edificio(i0, j0, w, d, e)
                 self:poner('losa', px, py, z, ang)
             end
         end
-        registro[6] = pisos * Plano.piso
-        self.edificios[#self.edificios + 1] = registro
-        self.grupo.edificio = registro
-        self:cerrarGrupo()
-        return true
     end
     -- Puertas de la fachada principal: repartidas, sin tocar las esquinas.
     local puertas = {}
@@ -711,24 +713,28 @@ function Plano:edificio(i0, j0, w, d, e)
                 else
                     nombre = U() < (e.ventanas or 0.5) + 0.15 and 'muroVentanaAlto' or 'muroAlto'
                 end
-                local x, y = arranque(lado, m)
-                self:poner(nombre, x, y, zk, ang + GIRO[lado])
+                if 2 * k + 2 <= etapas then
+                    local x, y = arranque(lado, m)
+                    self:poner(nombre, x, y, zk, ang + GIRO[lado])
+                end
             end
         end
     end
     -- Techo por celda, sobre el último muro.
     local zt = z + (pisos - 1) * Plano.piso + Plano.altoMuro
-    for j = 0, d - 1 do
-        for i = 0, w - 1 do
-            local px, py = self:nodo(i0 + i, j0 + j + 1)
-            self:poner('techo', px, py, zt, ang)
+    if not e.obra then
+        for j = 0, d - 1 do
+            for i = 0, w - 1 do
+                local px, py = self:nodo(i0 + i, j0 + j + 1)
+                self:poner('techo', px, py, zt, ang)
+            end
         end
     end
     -- Forjados entre pisos: los muros miden 4,06 m y cada piso sube 4,3 m;
     -- sin el canto del forjado quedaba una raja de 24 cm en cada piso por la
     -- que se veía el cielo (el dueño, 27-nov). Una losa de acero del tamaño
     -- de la planta, que por fuera se lee como el larguero entre módulos.
-    for k = 1, pisos - 1 do
+    for k = 1, math.min(pisos - 1, math.floor((etapas - 1) / 2)) do
         local zk = z + k * Plano.piso
         self.cimientos[#self.cimientos + 1] = {
             cx = cx,
@@ -740,6 +746,14 @@ function Plano:edificio(i0, j0, w, d, e)
             z1 = zk + 1,
             material = 'kitAcero',
         }
+    end
+    if e.obra then
+        -- A medio levantar no es sólido entero (como antes, la obra se cruza).
+        registro[6] = (math.floor((etapas - 1) / 2) + 1) * Plano.piso
+        self.edificios[#self.edificios + 1] = registro
+        self.grupo.edificio = registro
+        self:cerrarGrupo()
+        return true
     end
     registro[6] = zt + 4 - z
     -- Sólido para la física (vehículos, robots, soldados y balas).
@@ -1011,6 +1025,7 @@ function Plano:ponerEdificiosRecinto(lista)
                 puertas = t.puertas,
                 portonGrande = t.portonGrande,
                 obra = (b.dias or 0) > 0,
+                avance = b.avance,
             })
         end
     end
