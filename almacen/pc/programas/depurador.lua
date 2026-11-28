@@ -18,6 +18,8 @@ local Depurador = {}
 
 Depurador.titulo = 'Depurador'
 Depurador.orden = 6
+-- Depura los robots del almacén: solo en sus PC, como Robots.
+Depurador.soloEn = { 'almacen' }
 Depurador.ancho, Depurador.alto = 1040, 620
 
 local ALTO_BARRA = 40

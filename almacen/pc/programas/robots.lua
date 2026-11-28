@@ -12,6 +12,8 @@ local Robots = {}
 
 Robots.titulo = 'Robots'
 Robots.orden = 5
+-- Maneja los robots del almacén: solo está en sus PC, no en los de la torre.
+Robots.soloEn = { 'almacen' }
 Robots.ancho, Robots.alto = 940, 600
 
 local ANCHO_LISTA = 300
