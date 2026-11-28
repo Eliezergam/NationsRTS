@@ -95,6 +95,7 @@ def materiales():
         'corona': material('corona', (0.92, 0.92, 0.92), 0.35, metal=0.2),
         'maquinas': material('maquinas', (0.42, 0.44, 0.46), 0.5, metal=0.6, carpeta='baseAcero', escala=0.4),
         'cesped': material('cesped', (0.30, 0.52, 0.18), 0.9, carpeta='baseCesped', escala=0.1),
+        'puerta': material('puerta', (0.03, 0.04, 0.05), 0.05, metal=0.8),
     }
 
 
@@ -166,6 +167,27 @@ def tramoTorre(nombre, lado, z0, z1, mats, radioEsquina):
     return nucleo
 
 
+def entrada(mats):
+    """Entrada en la cara sur del zócalo (-Y de Blender, +y del mapa: la
+    que mira a la cámara del mapa y al portón sur): escalinata hasta el
+    suelo del vestíbulo (2 m), marquesina de aluminio sobre pilares y dos
+    puertas de vidrio oscuro con su marco."""
+    cara = -34.0
+    # Escalinata: 8 peldaños de 25 cm de alto y 40 cm de huella.
+    for k in range(8):
+        alto = 0.25 * (k + 1)
+        fondo = 0.4 * (8 - k)
+        caja('peldano_%d' % k, 18, fondo, alto, 0, cara - fondo / 2, 0, mats['piedra'], chaflan=0.03, segmentos=2)
+    # Marquesina sobre la puerta.
+    caja('marquesina', 20, 7, 0.5, 0, -33.5, 7.2, mats['aluminio'], chaflan=0.15)
+    for x in (-9, 9):
+        cilindro('pilar_entrada_%d' % x, 0.35, 5.2, x, -36.4, 2.0, mats['aluminio'])
+    # Puertas: marco de aluminio y hojas de vidrio oscuro, a ras de la fachada.
+    caja('marco_puerta', 10.6, 0.5, 4.6, 0, -32.2, 2.0, mats['aluminio'], chaflan=0.08)
+    for x in (-2.6, 2.6):
+        caja('hoja_puerta_%d' % int(x), 4.8, 0.3, 4.2, x, -32.45, 2.0, mats['puerta'], chaflan=0.04, segmentos=2)
+
+
 def construir(mats):
     # Plaza con césped en las esquinas.
     caja('plaza', 96, 96, 0.6, 0, 0, -0.3, mats['plaza'], chaflan=0.3)
@@ -175,6 +197,7 @@ def construir(mats):
     # Zócalo escalonado: piedra con una banda de cristal en planta baja.
     caja('zocalo1', 68, 68, 2.0, 0, 0, 0, mats['piedra'], chaflan=0.4)
     caja('zocalo_vidrio', 64, 64, 6.0, 0, 0, 2.0, mats['vidrio'], chaflan=1.5, segmentos=6)
+    entrada(mats)
     caja('zocalo2', 66, 66, 1.4, 0, 0, 8.0, mats['piedra'], chaflan=0.5)
     caja('zocalo3', 54, 54, 6.0, 0, 0, 9.4, mats['piedra'], chaflan=1.2, segmentos=4)
     caja('zocalo3_vidrio', 54.4, 54.4, 3.0, 0, 0, 10.8, mats['vidrio'], chaflan=1.3, segmentos=4)
@@ -336,4 +359,6 @@ def main():
     print('HITO %d x %d px, pie en %.1f, %.1f' % (ancho, alto, u.x * ancho, (1 - u.y) * alto))
 
 
-main()
+# Solo al correr este script (torre_3d.py lo carga para construir la misma torre).
+if __name__ == '__main__':
+    main()

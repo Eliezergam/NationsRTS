@@ -674,6 +674,9 @@ function EscenaDream.nueva(mundo, combate)
     -- Ciudad o mina armada con el kit (batalla/dream/kit_sitio.lua).
     Carga.mostrar('Levantando los edificios', 0.995, true)
     self.kitSitio = require('batalla.dream.kit_sitio').nuevo(dream, self.conversor, self.suelo.plano)
+    -- La torre del asentamiento en su plaza (batalla/dream/torre_sitio.lua).
+    local defensor = combate and combate.defensor
+    self.torreSitio = require('batalla.dream.torre_sitio').nueva(dream, self.conversor, self.suelo.plano, defensor and defensor.color)
     self.dreamEdificio = self.conversor:desdeMalla(self.suelo.mallaEdificio, {
         nombre = 'edificio',
         rugosidad = 0.72,
@@ -1848,6 +1851,9 @@ function EscenaDream:dibujarEscena()
     dibujarSiExiste(self.dreamEdificio)
     if self.kitSitio then
         self.kitSitio:dibujar(ojoX, ojoY, ojoZ, miraX, miraY, miraZ)
+    end
+    if self.torreSitio then
+        self.torreSitio:dibujar()
     end
     if self.plataformaAvion then
         self.plataformaAvion:dibujar()

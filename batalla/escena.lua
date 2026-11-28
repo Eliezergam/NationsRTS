@@ -447,7 +447,14 @@ function Escena:encuadrar(modo)
         -- de la plataforma, mirando a las plazas y a la pista (al sur).
         local plano = self.suelo.plano
         local pista = plano and plano.pista
-        if pista then
+        if plano and plano.torre then
+            -- El asentamiento (28-nov): se llega a la torre, vista desde el
+            -- sur (el portón y su entrada) mirando al norte, entera.
+            c.x, c.y = plano.torre[1], plano.torre[2]
+            c.rumbo = math.pi / 2 -- adelante (-cos, -sin) = hacia el norte
+            c.distancia = 5600
+            c.inclinacion = math.rad(14)
+        elseif pista then
             local P = require('batalla.sitios.plano').aerodromo.plataforma
             local co, si = math.cos(pista.rumbo), math.sin(pista.rumbo)
             local l = P.hasta - 8
@@ -461,8 +468,10 @@ function Escena:encuadrar(modo)
             end
             c.rumbo = self.combate.angulo
         end
-        c.distancia = 2500
-        c.inclinacion = math.rad(35)
+        if not (plano and plano.torre) then
+            c.distancia = 2500
+            c.inclinacion = math.rad(35)
+        end
         -- `SITIO_CAMARA=adelante,derecha,distancia,inclinacion,giro` (m y
         -- grados, desde donde se aparece y hacia donde se mira al entrar):
         -- para revisar de cerca lo generado.
