@@ -23,6 +23,11 @@ Camara.maxDistancia = 6000
 Camara.minInclinacion = math.rad(-89)
 Camara.maxInclinacion = math.rad(89)
 Camara.alturaMinima = 60 -- px sobre el suelo o agua: el colchón empuja hasta aquí
+-- De visita (una ciudad o una mina miradas desde el mapa) el colchón es bajo:
+-- se baja a la calle y a las salas, como con la cámara del almacén, pero
+-- nunca por debajo del piso que hay bajo el ojo (los suelos de la torre).
+Camara.alturaMinimaVisita = 20 -- px: 2 m sobre el terreno
+Camara.altoOjoVisita = 17 -- px (1,7 m) sobre el piso de una sala
 Camara.alturaDura = 20 -- px: por debajo de esto el ojo no baja nunca
 Camara.empujeSuelo = 8 -- 1/s: rapidez con que el colchón devuelve el ojo a su altura
 Camara.margenMovimiento = 5200
@@ -62,6 +67,8 @@ function Camara.nueva(suelo, x, y)
     -- hacia el controlador (suavizado tipo shooter, sin lag perceptible).
     self.giroPendienteX = 0
     self.giroPendienteY = 0
+    -- De visita la cámara baja a la calle (ver `Camara.alturaMinimaVisita`).
+    self.visita = false
     self.controlador = Controlador.nuevo()
     return self
 end
@@ -231,6 +238,12 @@ function Camara:planoCercano()
     -- (mirando al frente, el suelo a menos de 2 m no se ve).
     if self.ojoFijo then
         return 20
+    end
+    -- Vista de una pantalla de ordenador (batalla/torre_uso_pc.lua): el
+    -- monitor está a medio metro y con el plano cercano de siempre (2 m)
+    -- se recortaría entero.
+    if self.cercaFija then
+        return self.cercaFija
     end
     if self.caminante then
         return Camara.cercaPie
@@ -453,6 +466,9 @@ function Camara:actualizar(dt)
     self.relojSacudida = self.relojSacudida + dt
     self.sacudidaRestante = math.max(0, self.sacudidaRestante - dt)
     dt = math.min(dt, 0.1)
+    if self.bloqueada then
+        return false
+    end
     if self.caminante then
         local activo = self.caminante:actualizar(dt)
         self:seguirCaminante()
@@ -492,6 +508,19 @@ function Camara:actualizar(dt)
 
     -- Colchón: por debajo de la altura mínima el ojo vuelve a ella poco a poco.
     local minimo = self:superficie(nx, ny) + Camara.alturaMinima
+    if self.visita then
+        -- De visita se baja a la calle, pero nunca por debajo del piso que
+        -- hay bajo el ojo (el zócalo y los suelos de la torre): así no se
+        -- atraviesa el suelo de la sala de control.
+        minimo = self:superficie(nx, ny) + Camara.alturaMinimaVisita
+        local torre = self.suelo.torreAsentamiento
+        if torre then
+            local piso = torre:pisoEn(nx / 10, -ny / 10, nz / 10, 0)
+            if piso then
+                minimo = math.max(minimo, piso * 10 + Camara.altoOjoVisita)
+            end
+        end
+    end
     if nz < minimo then
         self:trasladar(0, 0, (minimo - nz) * Controlador.fraccion(Camara.empujeSuelo, dt))
         controlador:recortar(0, 0, -1)
@@ -531,6 +560,23 @@ function Camara:detener()
     self.controlador:detener()
     self.giroPendienteX = 0
     self.giroPendienteY = 0
+end
+
+--- Congela el vuelo: la vista la lleva otro (la pantalla de un ordenador,
+-- batalla/torre_uso_pc.lua) y el colchón del suelo no debe mover el ojo.
+function Camara:bloquear(bloqueada)
+    self.bloqueada = bloqueada
+    if bloqueada then
+        self:detener()
+    end
+end
+
+--- Deja el ojo en (x, y, z) mirando con `rumbo` e `inclinacion`, sin
+-- suavizado: para llevar la vista a la pantalla de un ordenador.
+function Camara:ponerOjo(x, y, z, rumbo, inclinacion)
+    local ex, ey, ez = self:ojo()
+    self:trasladar(x - ex, y - ey, z - ez)
+    self:orientar(rumbo or self.rumbo, inclinacion or self.inclinacion)
 end
 
 --- Ratón arrastrado `dx`, `dy` px: con el derecho mira como el ejemplo

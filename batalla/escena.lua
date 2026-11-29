@@ -215,6 +215,9 @@ function Escena.nueva(mundo, combate)
     Carga.mostrar('Desplegando los ejércitos', 0.95, true)
     self.tropas = Tropas.nuevo(self.suelo, combate)
     self.camara = Camara.nueva(self.suelo, combate.cx, combate.cy)
+    -- De visita (entrar a mirar una ciudad o una mina desde el mapa) la cámara
+    -- baja a la calle y a las salas, como la del almacén (el dueño, 28-nov).
+    self.camara.visita = combate.visita or false
     self.tropas:usarCamara(self.camara)
     self.control = Control.nuevo(self.tropas, self.camara)
     -- El jugador manda su bando; mirando (sin bando), el atacante.
@@ -471,6 +474,12 @@ function Escena:encuadrar(modo)
             c.rumbo = math.pi / 2 -- adelante (-cos, -sin) = hacia el norte
             c.distancia = 5600
             c.inclinacion = math.rad(14)
+            -- La mira, a media torre (80 m sobre la plaza): así el ojo queda
+            -- a más de 200 m del suelo y ve la torre entera por encima de los
+            -- edificios del borde. Sin esto la cámara se quedaba a 6 m del
+            -- suelo (alturaInicial) y aparecía dentro de una casa a 540 m de
+            -- la torre, con la escena tapada por su techo (el dueño, 28-nov).
+            c.objetivoZ = (plano.torre[3] or 0) + 800
         elseif pista then
             local P = require('batalla.sitios.plano').aerodromo.plataforma
             local co, si = math.cos(pista.rumbo), math.sin(pista.rumbo)
@@ -489,9 +498,10 @@ function Escena:encuadrar(modo)
             c.distancia = 2500
             c.inclinacion = math.rad(35)
         end
-        -- `SITIO_CAMARA=adelante,derecha,distancia,inclinacion,giro` (m y
-        -- grados, desde donde se aparece y hacia donde se mira al entrar):
-        -- para revisar de cerca lo generado.
+        -- `SITIO_CAMARA=adelante,derecha,distancia,inclinacion,giro,altura`
+        -- (m y grados, desde donde se aparece y hacia donde se mira al
+        -- entrar): para revisar de cerca lo generado. `altura` es la de la
+        -- mira sobre el terreno (por defecto, la del encuadre).
         local fijada = os.getenv('SITIO_CAMARA')
         if fijada then
             local v = {}
@@ -505,6 +515,9 @@ function Escena:encuadrar(modo)
             c.distancia = (v[3] or 60) * 10
             c.inclinacion = math.rad(v[4] or 25)
             c.rumbo = c.rumbo + math.rad(v[5] or 0)
+            if v[6] then
+                c.objetivoZ = v[6] * 10
+            end
         end
     end
 end

@@ -60,13 +60,22 @@ function TorreUsoPC:pantalla(k)
     return (t.ox + q[1]) * 10, -(t.oy + q[2]) * 10, (t.oz + q[3]) * 10, q[4], -q[5]
 end
 
---- El puesto delante del que se está a pie (número), o nil.
+--- El puesto delante del que se está a pie (número), o nil. También vale
+-- con la cámara libre de la visita: se vuela hasta el monitor y se usa
+-- igual que en el almacén (el dueño, 28-nov).
 function TorreUsoPC:getCerca()
+    local ex, ey, ez
     local c = self.escena.caminante
-    if not c or c.fijo then
+    if c then
+        if c.fijo then
+            return nil
+        end
+        ex, ey, ez = c:ojo()
+    elseif self.escena.camara then
+        ex, ey, ez = self.escena.camara:ojo()
+    else
         return nil
     end
-    local ex, ey, ez = c:ojo()
     local mejor, mejorD
     for k = 1, #self.puestos do
         if self:ordenador(k) then
@@ -100,29 +109,63 @@ local function angulo(a)
     return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
---- Pone la vista del caminante en la fracción `f` del camino entre donde
--- estaba y delante de la pantalla, mirándola de frente.
+--- Pone la vista en la fracción `f` del camino entre donde estaba y delante
+-- de la pantalla, mirándola de frente.
 function TorreUsoPC:colocarVista(f)
     local a = self.desde
     local x, y, z, nx, ny = self:pantalla(self.puesto)
-    local d = TorreUsoPC.distanciaFinal * 10
+    -- Distancia a la que la pantalla llena la vista: con la cámara libre el
+    -- campo es de 40° (no el de 65° del almacén), así que hace falta algo
+    -- más de medio metro.
+    local d
+    if self.caminante then
+        d = TorreUsoPC.distanciaFinal * 10
+    else
+        local alto = (self.puestos[self.puesto][6] or 0.392)
+        d = (alto / 2) / math.tan(require('batalla.camara').campo / 2) * 10
+    end
     local bx, by = x + nx * d, y + ny * d
     -- La cámara mira hacia (-cos, -sin) del rumbo: hacia la pantalla, (-nx, -ny).
     local rumboFinal = math.atan2(ny, nx)
-    local fijo = self.escena.caminante.fijo
-    fijo.x = a.x + (bx - a.x) * f
-    fijo.y = a.y + (by - a.y) * f
-    fijo.z = a.z + (z - a.z) * f
-    fijo.rumbo = a.rumbo + angulo(rumboFinal - a.rumbo) * f
-    fijo.inclinacion = a.inclinacion * (1 - f)
+    local rumbo = a.rumbo + angulo(rumboFinal - a.rumbo) * f
+    local inclinacion = a.inclinacion * (1 - f)
+    if self.caminante then
+        local fijo = self.escena.caminante.fijo
+        fijo.x = a.x + (bx - a.x) * f
+        fijo.y = a.y + (by - a.y) * f
+        fijo.z = a.z + (z - a.z) * f
+        fijo.rumbo = rumbo
+        fijo.inclinacion = inclinacion
+    else
+        self.escena.camara:ponerOjo(
+            a.x + (bx - a.x) * f,
+            a.y + (by - a.y) * f,
+            a.z + (z - a.z) * f,
+            rumbo,
+            inclinacion
+        )
+    end
 end
 
 function TorreUsoPC:entrar(k)
     local c = self.escena.caminante
-    local ex, ey, ez = c:ojo()
-    self.desde = { x = ex, y = ey, z = ez, rumbo = c.rumbo, inclinacion = c.inclinacion }
-    c.fijo = {}
-    c.vx, c.vy = 0, 0
+    if c then
+        local ex, ey, ez = c:ojo()
+        self.desde = { x = ex, y = ey, z = ez, rumbo = c.rumbo, inclinacion = c.inclinacion }
+        c.fijo = {}
+        c.vx, c.vy = 0, 0
+        self.caminante = true
+    else
+        local camara = self.escena.camara
+        local ex, ey, ez = camara:ojo()
+        self.desde = { x = ex, y = ey, z = ez, rumbo = camara.rumbo, inclinacion = camara.inclinacion }
+        if self.escena.liberarRaton then
+            self.escena:liberarRaton()
+        end
+        camara:bloquear(true)
+        camara.cercaFija = require('batalla.camara').cercaPie
+        self.caminante = false
+    end
     self.puesto = k
     self.pc = self:ordenador(k)
     self.estado = 'entrando'
@@ -152,6 +195,14 @@ local function terminar(self)
         c.fijo = nil
         c.rumbo, c.inclinacion = self.desde.rumbo, self.desde.inclinacion
         love.mouse.setRelativeMode(true)
+    else
+        local camara = self.escena.camara
+        if camara then
+            camara.cercaFija = nil
+            camara:ponerOjo(self.desde.x, self.desde.y, self.desde.z,
+                self.desde.rumbo, self.desde.inclinacion)
+            camara:bloquear(false)
+        end
     end
 end
 
@@ -159,8 +210,8 @@ function TorreUsoPC:actualizar(dt)
     if not self.estado then
         return
     end
-    -- Si se dejó de ir a pie (Esc del mapa, fin), se suelta el PC.
-    if not self.escena.caminante then
+    -- Si se dejó de ir a pie o la escena ya no está, se suelta el PC.
+    if not self.escena.caminante and not self.escena.camara then
         self.estado = nil
         love.keyboard.setKeyRepeat(self.repetir or false)
         love.mouse.setVisible(true)

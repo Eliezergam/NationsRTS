@@ -917,6 +917,8 @@ function EscenaDream.nueva(mundo, combate)
     })
     self.tropas:usarEfectos(self.efectos.sim)
     self.humoEscape = HumoEscape.nuevo(self.efectos.sim)
+    -- Polvo, hojas y pájaros solo visuales (batalla/dream/ambiente.lua).
+    self.ambiente = require('batalla.dream.ambiente').nuevo(self)
     self.dreamEstelas = Instancias.nuevas(dream, self.dreamHumo)
     self.lucesDream = {}
     self:ponerHora()
@@ -1420,6 +1422,9 @@ function EscenaDream:actualizar(dt)
     end
     if self.efectos then
         self.efectos:actualizar(dt)
+    end
+    if self.ambiente then
+        self.ambiente:actualizar(dt)
     end
     if self.avionCarga and self.efectos then
         self.estelasAvion = self.estelasAvion or EstelasAvion.nuevas()
@@ -1950,6 +1955,9 @@ function EscenaDream:dibujar()
     self:dibujarEscena()
     if self.efectos then
         self.efectos:dibujarEncima()
+        if self.ambiente then
+            self.ambiente:dibujar()
+        end
     end
     if EscenaDream.medirRobots then
         EscenaDream.medirRobots:medir('capa', VistaRobots.dibujar, self)

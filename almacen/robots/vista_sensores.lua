@@ -34,7 +34,11 @@ end
 
 function VistaSensores.nueva()
     local self = setmetatable({}, VistaSensores)
-    self.visible = true
+    -- Apagada al entrar: con el lidar, el mapa y los ojos dibujados encima
+    -- la escena 3D del almacén se ve como una capa de depuración y parece
+    -- roto (el dueño, 28-nov). Con «R» se enciende cuando se quiere ver lo
+    -- que perceptiona el robot.
+    self.visible = false
     self.letra = love.graphics.newFont('assets/fuentes/BarlowCondensed-SemiBold.ttf', 18)
     self.letraPequena = love.graphics.newFont('assets/fuentes/BarlowCondensed-SemiBold.ttf', 14)
     return self
